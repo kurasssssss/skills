@@ -3,12 +3,15 @@
 ## Overview
 Autonomiczny system tradingowy kryptowalut z wieloma silnikami AI/ML.
 
-**Architektura:** 1000 botów (500 Trading + 500 Arbitraż) na wszystkich dostępnych parach.
+**Status:** ✓ Integracja zakończona — wszystkie moduły załadowują się poprawnie  
+**Architektura:** 1000 botów (500 Trading + 500 Arbitraż) na wszystkich dostępnych parach  
+**Trading pairs:** 20 symboli (BTC, ETH, SOL, BNB, etc.)  
+**Capital:** $1000 (konfigurowalne przez `CAPITAL_USD` env var)
 
 ## Uruchamianie
-- Punkt startowy: `run.py`
-- Dashboard: port 5000
-- Polecenie: `python run.py`
+- **Punkt startowy:** `run.py`
+- **Dashboard:** http://localhost:5000 (cyberpunk UI)
+- **Polecenie:** `python run.py`
 
 ## Struktura projektu
 
@@ -95,5 +98,19 @@ python ultimate_training.py
 ```
 
 ## Zależności
-Główne: `fastapi`, `uvicorn`, `numpy`, `ccxt`, `python-telegram-bot`
-Pełna lista: `requirements.txt`
+Zainstalowane:
+- **Core:** `numpy`, `asyncio`, `aiohttp`, `ccxt`, `pydantic`
+- **Web:** `fastapi`, `uvicorn`, `websockets`
+- **Data:** `pandas`, `scipy`, `statsmodels`, `pyarrow`
+- **ML:** `scikit-learn`, `xgboost`, `lightgbm`, `torch`, `gymnasium`
+- **Signals:** `pandas-ta`, `ta`, `hurst`, `finta`
+- **Backtesting:** `backtesting`, `pykalman`
+- **Telegram:** `python-telegram-bot`, `tenacity`
+- **Utils:** `sqlalchemy`, `colorlog`, `tqdm`, `plotly`, `matplotlib`
+
+**Pełna instalacja (opcjonalne):**
+```bash
+python install_deps.py              # wszystkie zależności
+python install_deps.py --check      # sprawdź co brakuje
+python install_deps.py --fast       # pomiń ciężkie ML paczki
+```
