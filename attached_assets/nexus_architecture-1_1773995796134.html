@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS PRIME — System Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void:    #020408;
+    --deep:    #050d14;
+    --panel:   #080f1a;
+    --border:  #0a1628;
+    --cyan:    #00e5ff;
+    --teal:    #00bcd4;
+    --gold:    #ffb300;
+    --amber:   #ff8f00;
+    --red:     #ff1744;
+    --green:   #00e676;
+    --purple:  #7c4dff;
+    --blue:    #2979ff;
+    --dim:     #1a2744;
+    --text:    #8faec8;
+    --bright:  #c8dff0;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--void);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID SCAN BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.018) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── SCAN LINE ── */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -100%;
+    left: 0; right: 0;
+    height: 200px;
+    background: linear-gradient(transparent, rgba(0,229,255,.04), transparent);
+    animation: scanline 8s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @keyframes scanline {
+    0%   { top: -200px; }
+    100% { top: 100vh;  }
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 40px 32px 80px;
+  }
+
+  /* ── HEADER ── */
+  .masthead {
+    text-align: center;
+    padding: 60px 0 50px;
+    position: relative;
+  }
+
+  .masthead-pre {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .25em;
+    color: var(--teal);
+    opacity: .6;
+    margin-bottom: 20px;
+    animation: fadeIn 1s .2s both;
+  }
+
+  .masthead-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(28px, 4vw, 56px);
+    font-weight: 900;
+    letter-spacing: .08em;
+    background: linear-gradient(135deg, var(--cyan) 0%, var(--teal) 40%, var(--gold) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1;
+    animation: fadeIn 1s .4s both;
+  }
+
+  .masthead-sub {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: .12em;
+    animation: fadeIn 1s .6s both;
+  }
+  .masthead-sub span { color: var(--cyan); }
+
+  .masthead-line {
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    margin: 40px 0;
+    animation: fadeIn 1s .8s both;
+  }
+
+  /* ── STAT BAR ── */
+  .statbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: center;
+    margin-bottom: 60px;
+    animation: fadeIn 1s 1s both;
+  }
+
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 120px;
+    flex: 1;
+    max-width: 180px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat::before {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat.cyan::before  { background: var(--cyan);   }
+  .stat.gold::before  { background: var(--gold);   }
+  .stat.green::before { background: var(--green);  }
+  .stat.purple::before{ background: var(--purple); }
+  .stat.red::before   { background: var(--red);    }
+  .stat.blue::before  { background: var(--blue);   }
+  .stat.amber::before { background: var(--amber);  }
+
+  .stat-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--bright);
+  }
+  .stat.cyan  .stat-val { color: var(--cyan);   }
+  .stat.gold  .stat-val { color: var(--gold);   }
+  .stat.green .stat-val { color: var(--green);  }
+  .stat.purple.stat-val { color: var(--purple); }
+
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: .15em;
+    color: var(--text);
+    opacity: .6;
+    text-transform: uppercase;
+  }
+
+  /* ── SECTION ── */
+  .section {
+    margin-bottom: 60px;
+    animation: slideUp .8s both;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    color: var(--cyan);
+    opacity: .5;
+    letter-spacing: .2em;
+    min-width: 24px;
+  }
+
+  .section-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .15em;
+    color: var(--bright);
+  }
+
+  .section-desc {
+    font-size: 10px;
+    color: var(--text);
+    opacity: .5;
+    margin-left: auto;
+    letter-spacing: .08em;
+  }
+
+  /* ── CENTRAL FLOW DIAGRAM ── */
+  .flow-diagram {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 60px;
+  }
+
+  .flow-diagram::before {
+    content: 'SYSTEM DATAFLOW';
+    position: absolute;
+    top: 12px; right: 20px;
+    font-size: 9px;
+    letter-spacing: .2em;
+    color: var(--cyan);
+    opacity: .3;
+  }
+
+  .flow-cols {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    position: relative;
+  }
+
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 8px;
+    position: relative;
+  }
+
+  .flow-col::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    right: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, var(--cyan) 30%, var(--cyan) 70%, transparent);
+    opacity: .12;
+  }
+
+  .flow-col:last-child::after { display: none; }
+
+  .flow-col-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: .2em;
+    text-align: center;
+    padding: 6px 4px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid;
+  }
+
+  .col-data   .flow-col-title { color: var(--cyan);   border-color: rgba(0,229,255,.3); }
+  .col-intel  .flow-col-title { color: var(--purple);  border-color: rgba(124,77,255,.3); }
+  .col-signal .flow-col-title { color: var(--gold);    border-color: rgba(255,179,0,.3); }
+  .col-exec   .flow-col-title { color: var(--green);   border-color: rgba(0,230,118,.3); }
+  .col-ops    .flow-col-title { color: var(--amber);   border-color: rgba(255,143,0,.3); }
+
+  .flow-node {
+    background: var(--deep);
+    border: 1px solid var(--border);
+    padding: 10px 10px 8px;
+    position: relative;
+    cursor: default;
+    transition: border-color .2s, transform .2s;
+  }
+
+  .flow-node:hover {
+    border-color: rgba(0,229,255,.4);
+    transform: translateX(2px);
+    z-index: 10;
+  }
+
+  .flow-node-name {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--bright);
+    font-weight: 500;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .flow-node-file {
+    font-size: 9px;
+    color: var(--cyan);
+    opacity: .5;
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  .flow-node-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 5px;
+  }
+
+  .tag {
+    font-size: 8px;
+    padding: 1px 5px;
+    border: 1px solid;
+    letter-spacing: .05em;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .tag-cyan   { color: var(--cyan);   border-color: rgba(0,229,255,.3);  background: rgba(0,229,255,.05);  }
+  .tag-gold   { color: var(--gold);   border-color: rgba(255,179,0,.3);  background: rgba(255,179,0,.05);  }
+  .tag-green  { color: var(--green);  border-color: rgba(0,230,118,.3);  background: rgba(0,230,118,.05);  }
+  .tag-purple { color: var(--purple); border-color: rgba(124,77,255,.3); background: rgba(124,77,255,.05); }
+  .tag-red    { color: var(--red);    border-color: rgba(255,23,68,.3);  background: rgba(255,23,68,.05);  }
+  .tag-amber  { color: var(--amber);  border-color: rgba(255,143,0,.3);  background: rgba(255,143,0,.05);  }
+  .tag-blue   { color: var(--blue);   border-color: rgba(41,121,255,.3); background: rgba(41,121,255,.05); }
+
+  .flow-node-dot {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .dot-cyan   { background: var(--cyan);   box-shadow: 0 0 6px var(--cyan);   }
+  .dot-gold   { background: var(--gold);   box-shadow: 0 0 6px var(--gold);   }
+  .dot-green  { background: var(--green);  box-shadow: 0 0 6px var(--green);  }
+  .dot-purple { background: var(--purple); box-shadow: 0 0 6px var(--purple); }
+  .dot-amber  { background: var(--amber);  box-shadow: 0 0 6px var(--amber);  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: .4; transform: scale(.6); }
+  }
+
+  /* ── ARROW LEGEND ── */
+  .arrow-legend {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 9px;
+    letter-spacing: .1em;
+    color: var(--text);
+    opacity: .6;
+  }
+
+  /* ── MODULE GRID ── */
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 2px;
+  }
+
+  .module-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .3s;
+  }
+
+  .module-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+  }
+
+  .module-card.accent-cyan::before   { background: var(--cyan); }
+  .module-card.accent-gold::before   { background: var(--gold); }
+  .module-card.accent-green::before  { background: var(--green); }
+  .module-card.accent-purple::before { background: var(--purple); }
+  .module-card.accent-red::before    { background: var(--red); }
+  .module-card.accent-amber::before  { background: var(--amber); }
+  .module-card.accent-blue::before   { background: var(--blue); }
+
+  .module-card:hover {
+    border-color: rgba(0,229,255,.25);
+  }
+
+  .module-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .module-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bright);
+    letter-spacing: .1em;
+    line-height: 1.3;
+  }
+
+  .module-file {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--cyan);
+    opacity: .5;
+    margin-top: 3px;
+  }
+
+  .module-badge {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 8px;
+    padding: 3px 8px;
+    border: 1px solid;
+    letter-spacing: .1em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .badge-cyan   { color: var(--cyan);   border-color: rgba(0,229,255,.4); }
+  .badge-gold   { color: var(--gold);   border-color: rgba(255,179,0,.4); }
+  .badge-green  { color: var(--green);  border-color: rgba(0,230,118,.4); }
+  .badge-purple { color: var(--purple); border-color: rgba(124,77,255,.4); }
+  .badge-red    { color: var(--red);    border-color: rgba(255,23,68,.4); }
+  .badge-amber  { color: var(--amber);  border-color: rgba(255,143,0,.4); }
+
+  .module-desc {
+    font-size: 10px;
+    color: var(--text);
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+
+  .module-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    font-size: 9px;
+    margin-bottom: 14px;
+  }
+
+  .spec-item {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+
+  .spec-key {
+    color: var(--text);
+    opacity: .5;
+    letter-spacing: .08em;
+    white-space: nowrap;
+  }
+
+  .spec-val {
+    color: var(--bright);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .module-components {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+
+  .component-title {
+    font-size: 8px;
+    letter-spacing: .2em;
+    color: var(--cyan);
+    opacity: .4;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .component-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .component-item {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 9px;
+  }
+
+  .component-bullet {
+    color: var(--cyan);
+    opacity: .4;
+    flex-shrink: 0;
+  }
+
+  .component-name {
+    color: var(--bright);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+  }
+
+  .component-detail {
+    color: var(--text);
+    opacity: .6;
+    font-size: 9px;
+  }
+
+  /* ── DEPENDENCY MATRIX ── */
+  .dep-matrix {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    margin-bottom: 60px;
+  }
+
+  .dep-matrix table {
+    border-collapse: collapse;
+    min-width: 100%;
+    font-size: 9px;
+  }
+
+  .dep-matrix th {
+    background: var(--deep);
+    color: var(--text);
+    padding: 10px 12px;
+    text-align: left;
+    border: 1px solid var(--border);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: .08em;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .dep-matrix th.col-name {
+    color: var(--cyan);
+    min-width: 160px;
+  }
+
+  .dep-matrix td {
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    vertical-align: top;
+  }
+
+  .dep-matrix tr:hover td { background: rgba(0,229,255,.02); }
+
+  .dep-name {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--bright);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .dep-imports, .dep-exports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .dep-badge {
+    font-size: 8px;
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    background: var(--deep);
+    font-family: 'Share Tech Mono', monospace;
+    white-space: nowrap;
+  }
+
+  .dep-badge.imp { border-color: rgba(0,229,255,.25); color: var(--cyan); }
+  .dep-badge.exp { border-color: rgba(0,230,118,.25); color: var(--green); }
+
+  /* ── LAYER STACK ── */
+  .layer-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 60px;
+  }
+
+  .layer {
+    display: grid;
+    grid-template-columns: 80px 1fr auto;
+    align-items: center;
+    gap: 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+
+  .layer:hover { border-color: rgba(0,229,255,.2); }
+
+  .layer-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    text-align: center;
+    padding: 16px 0;
+    opacity: .15;
+    color: var(--bright);
+    border-right: 1px solid var(--border);
+  }
+
+  .layer-body {
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .layer-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    color: var(--bright);
+  }
+
+  .layer-modules {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text);
+    opacity: .6;
+  }
+
+  .layer-right {
+    padding: 14px 20px;
+    text-align: right;
+    border-left: 1px solid var(--border);
+    min-width: 200px;
+  }
+
+  .layer-metric {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .layer-metric-label {
+    font-size: 8px;
+    letter-spacing: .15em;
+    opacity: .5;
+    margin-top: 2px;
+  }
+
+  /* ── RL ENGINES TABLE ── */
+  .engines-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 2px;
+    margin-bottom: 60px;
+  }
+
+  .engine-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+
+  .engine-card:hover {
+    border-color: rgba(124,77,255,.4);
+  }
+
+  .engine-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: var(--purple);
+    opacity: .4;
+  }
+
+  .engine-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--purple);
+    letter-spacing: .1em;
+    margin-bottom: 6px;
+  }
+
+  .engine-type {
+    font-size: 9px;
+    color: var(--text);
+    opacity: .6;
+    margin-bottom: 8px;
+  }
+
+  .engine-spec {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 8px;
+    color: var(--bright);
+    opacity: .7;
+  }
+
+  /* ── EXCHANGE GRID ── */
+  .exchanges-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 2px;
+    margin-bottom: 40px;
+  }
+
+  .exchange-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px;
+    text-align: center;
+    transition: all .2s;
+  }
+
+  .exchange-card:hover {
+    border-color: rgba(0,229,255,.3);
+    background: var(--deep);
+  }
+
+  .exchange-name {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--bright);
+    margin-bottom: 6px;
+  }
+
+  .exchange-features {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ex-feat {
+    font-size: 7px;
+    padding: 1px 4px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    opacity: .6;
+  }
+
+  .ex-feat.live { border-color: rgba(0,230,118,.3); color: var(--green); opacity: 1; }
+
+  /* ── SIGNAL LAYERS ── */
+  .signal-layers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin-bottom: 60px;
+  }
+
+  .signal-layer {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    transition: border-color .2s;
+  }
+
+  .signal-layer:hover { border-color: rgba(255,179,0,.3); }
+
+  .sl-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--gold);
+    opacity: .5;
+  }
+
+  .sl-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--bright);
+    letter-spacing: .1em;
+    margin-bottom: 3px;
+  }
+
+  .sl-detail {
+    font-size: 9px;
+    color: var(--text);
+    opacity: .6;
+  }
+
+  .sl-weight {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold);
+    text-align: right;
+  }
+
+  .sl-weight-label {
+    font-size: 8px;
+    color: var(--text);
+    opacity: .4;
+    text-align: right;
+    letter-spacing: .1em;
+  }
+
+  /* ── RISK TABLE ── */
+  .risk-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2px;
+    margin-bottom: 40px;
+  }
+
+  .risk-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px;
+  }
+
+  .risk-label {
+    font-size: 9px;
+    letter-spacing: .15em;
+    color: var(--text);
+    opacity: .5;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .risk-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--bright);
+    margin-bottom: 4px;
+  }
+
+  .risk-desc {
+    font-size: 9px;
+    color: var(--text);
+    opacity: .5;
+  }
+
+  /* ── TIMELINE ── */
+  .timeline {
+    position: relative;
+    padding-left: 24px;
+    margin-bottom: 60px;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 7px;
+    width: 1px;
+    background: linear-gradient(180deg, var(--cyan), var(--purple), var(--gold));
+    opacity: .3;
+  }
+
+  .tl-item {
+    position: relative;
+    margin-bottom: 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+  }
+
+  .tl-item::before {
+    content: '';
+    position: absolute;
+    left: -20px;
+    top: 18px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  .tl-step {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: .2em;
+    color: var(--cyan);
+    opacity: .6;
+    margin-bottom: 4px;
+  }
+
+  .tl-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bright);
+    margin-bottom: 6px;
+  }
+
+  .tl-body {
+    font-size: 10px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding-top: 30px;
+    text-align: center;
+    font-size: 9px;
+    color: var(--text);
+    opacity: .3;
+    letter-spacing: .15em;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .section:nth-child(1)  { animation-delay: .1s; }
+  .section:nth-child(2)  { animation-delay: .2s; }
+  .section:nth-child(3)  { animation-delay: .3s; }
+  .section:nth-child(4)  { animation-delay: .4s; }
+  .section:nth-child(5)  { animation-delay: .5s; }
+  .section:nth-child(6)  { animation-delay: .6s; }
+  .section:nth-child(7)  { animation-delay: .7s; }
+
+  /* ── GLOW ACCENT ── */
+  .glow-cyan   { color: var(--cyan);   text-shadow: 0 0 12px rgba(0,229,255,.4); }
+  .glow-gold   { color: var(--gold);   text-shadow: 0 0 12px rgba(255,179,0,.4); }
+  .glow-green  { color: var(--green);  text-shadow: 0 0 12px rgba(0,230,118,.4); }
+  .glow-red    { color: var(--red);    text-shadow: 0 0 12px rgba(255,23,68,.4); }
+  .glow-purple { color: var(--purple); text-shadow: 0 0 12px rgba(124,77,255,.4); }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 40px 0;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--void); }
+  ::-webkit-scrollbar-thumb { background: var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ══ MASTHEAD ══ -->
+  <div class="masthead">
+    <div class="masthead-pre">KRAKEN ULTRA / NEXUS PRIME — SYSTEM ARCHITECTURE v4.0</div>
+    <div class="masthead-title">NEXUS PRIME BRAIN</div>
+    <div class="masthead-sub">
+      <span>20 modułów</span> · Autonomous Trading Intelligence · Multi-Exchange · Self-Evolving
+    </div>
+    <span class="masthead-line"></span>
+  </div>
+
+  <!-- ══ STAT BAR ══ -->
+  <div class="statbar">
+    <div class="stat cyan">
+      <div class="stat-val">20</div>
+      <div class="stat-label">Modules</div>
+    </div>
+    <div class="stat purple">
+      <div class="stat-val">15</div>
+      <div class="stat-label">RL Souls</div>
+    </div>
+    <div class="stat gold">
+      <div class="stat-val">8</div>
+      <div class="stat-label">Neural Archs</div>
+    </div>
+    <div class="stat green">
+      <div class="stat-val">15</div>
+      <div class="stat-label">Exchanges</div>
+    </div>
+    <div class="stat cyan">
+      <div class="stat-val">1000</div>
+      <div class="stat-label">Swarm Bots</div>
+    </div>
+    <div class="stat amber">
+      <div class="stat-val">11</div>
+      <div class="stat-label">Brain Layers</div>
+    </div>
+    <div class="stat gold">
+      <div class="stat-val">47</div>
+      <div class="stat-label">Event Types</div>
+    </div>
+    <div class="stat green">
+      <div class="stat-val">x10</div>
+      <div class="stat-label">Leverage</div>
+    </div>
+    <div class="stat red">
+      <div class="stat-val">0.87</div>
+      <div class="stat-label">Min Confidence</div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 1: FLOW DIAGRAM ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <span class="section-title">SYSTEM DATAFLOW — PIPELINE OVERVIEW</span>
+      <span class="section-desc">left → right: data → intelligence → signal → execution → ops</span>
+    </div>
+
+    <div class="flow-diagram">
+      <div class="flow-cols">
+
+        <!-- COL 1: DATA -->
+        <div class="flow-col col-data">
+          <div class="flow-col-title">① DATA LAYER</div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-cyan"></span>
+            <span class="flow-node-name">Live Data Feeder</span>
+            <span class="flow-node-file">live_data_feeder.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-cyan">15 giełd</span>
+              <span class="tag tag-cyan">0 API KEY</span>
+              <span class="tag tag-cyan">WebSocket</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-cyan"></span>
+            <span class="flow-node-name">Nexus Data Engine</span>
+            <span class="flow-node-file">nexus_data_engine.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-cyan">REST+WS</span>
+              <span class="tag tag-cyan">OHLCV</span>
+              <span class="tag tag-cyan">OI+Funding</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-cyan"></span>
+            <span class="flow-node-name">Exchange Connector</span>
+            <span class="flow-node-file">connector.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-cyan">Binance</span>
+              <span class="tag tag-cyan">Bybit</span>
+              <span class="tag tag-cyan">OKX</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-cyan"></span>
+            <span class="flow-node-name">Settings / Config</span>
+            <span class="flow-node-file">settings.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-cyan">API Keys</span>
+              <span class="tag tag-cyan">Pairs</span>
+              <span class="tag tag-cyan">Capital</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COL 2: INTELLIGENCE -->
+        <div class="flow-col col-intel">
+          <div class="flow-col-title">② INTELLIGENCE</div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-purple"></span>
+            <span class="flow-node-name">Nexus Prime Brain</span>
+            <span class="flow-node-file">nexus_prime_brain.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-purple">11 layers</span>
+              <span class="tag tag-purple">64-dim</span>
+              <span class="tag tag-purple">Meta-Learner</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-purple"></span>
+            <span class="flow-node-name">RL Engines v2</span>
+            <span class="flow-node-file">rl_engines_v2.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-purple">15 souls</span>
+              <span class="tag tag-purple">PPO·SAC·TD3</span>
+              <span class="tag tag-purple">APEX</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-purple"></span>
+            <span class="flow-node-name">Kraken God</span>
+            <span class="flow-node-file">kraken_god.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-purple">8 Neural Arch</span>
+              <span class="tag tag-purple">12 Exchanges</span>
+              <span class="tag tag-purple">Universal</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-purple"></span>
+            <span class="flow-node-name">Pattern Engine</span>
+            <span class="flow-node-file">pattern_engine.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-purple">HMM</span>
+              <span class="tag tag-purple">GARCH</span>
+              <span class="tag tag-purple">DQN</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-purple"></span>
+            <span class="flow-node-name">Genesis Engine</span>
+            <span class="flow-node-file">nexus_genesis_engine.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-purple">NSGA-II</span>
+              <span class="tag tag-purple">MAP-Elites</span>
+              <span class="tag tag-purple">Self-Evolves</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COL 3: SIGNAL -->
+        <div class="flow-col col-signal">
+          <div class="flow-col-title">③ SIGNAL ENGINE</div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-gold"></span>
+            <span class="flow-node-name">Nexus Swing Engine</span>
+            <span class="flow-node-file">nexus_swing_engine.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-gold">7 layers</span>
+              <span class="tag tag-gold">≥0.87 conf</span>
+              <span class="tag tag-gold">x10 lev</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-gold"></span>
+            <span class="flow-node-name">Nexus Swarm</span>
+            <span class="flow-node-file">nexus_swarm.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-gold">1000 bots</span>
+              <span class="tag tag-gold">Scalping</span>
+              <span class="tag tag-gold">0.1% target</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-gold"></span>
+            <span class="flow-node-name">Ultimate Training</span>
+            <span class="flow-node-file">ultimate_training.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-gold">5yr data</span>
+              <span class="tag tag-gold">12 regimes</span>
+              <span class="tag tag-gold">47 events</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-gold"></span>
+            <span class="flow-node-name">Merged Gauntlet</span>
+            <span class="flow-node-file">merged_gauntlet.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-gold">Stress Test</span>
+              <span class="tag tag-gold">Adversarial</span>
+              <span class="tag tag-gold">Curriculum</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COL 4: EXECUTION -->
+        <div class="flow-col col-exec">
+          <div class="flow-col-title">④ EXECUTION</div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-green"></span>
+            <span class="flow-node-name">Position Manager</span>
+            <span class="flow-node-file">position_manager.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-green">SL/TP</span>
+              <span class="tag tag-green">Trailing</span>
+              <span class="tag tag-green">Kelly</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-green"></span>
+            <span class="flow-node-name">Quantum Main v3</span>
+            <span class="flow-node-file">main_v3.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-green">Orchestrator</span>
+              <span class="tag tag-green">CMA-ES</span>
+              <span class="tag tag-green">CVaR</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-green"></span>
+            <span class="flow-node-name">FastAPI Server</span>
+            <span class="flow-node-file">server.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-green">REST API</span>
+              <span class="tag tag-green">WebSocket</span>
+              <span class="tag tag-green">Dashboard</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-green"></span>
+            <span class="flow-node-name">Web Dashboard</span>
+            <span class="flow-node-file">index.html</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-green">Live UI</span>
+              <span class="tag tag-green">Charts</span>
+              <span class="tag tag-green">Control</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COL 5: OPS -->
+        <div class="flow-col col-ops">
+          <div class="flow-col-title">⑤ OPS / HEALING</div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-amber"></span>
+            <span class="flow-node-name">Self-Healing Engine</span>
+            <span class="flow-node-file">self_healing_engine.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-amber">25 strategies</span>
+              <span class="tag tag-amber">AST repair</span>
+              <span class="tag tag-amber">Claude API</span>
+            </div>
+          </div>
+
+          <div class="flow-node">
+            <span class="flow-node-dot dot-amber"></span>
+            <span class="flow-node-name">Omega Telegram</span>
+            <span class="flow-node-file">omega_telegram_bridge.py</span>
+            <div class="flow-node-tags">
+              <span class="tag tag-amber">NL Control</span>
+              <span class="tag tag-amber">Push Alerts</span>
+              <span class="tag tag-amber">Code Edit</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /flow-cols -->
+
+      <div class="arrow-legend">
+        <span>▶ Dane płyną LEWO → PRAWO przez pipeline</span>
+        <span>▶ Self-Healing monitoruje WSZYSTKIE moduły</span>
+        <span>▶ Telegram Bridge kontroluje system przez NL</span>
+        <span>▶ Genesis Engine ewoluuje strategie w tle</span>
+        <span>▶ Każdy moduł wysyła eventy na IntegrationBus</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 2: 11-LAYER BRAIN STACK ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <span class="section-title">NEXUS PRIME BRAIN — 11-LAYER INTELLIGENCE STACK</span>
+      <span class="section-desc">nexus_prime_brain.py · 64-dim state · sub-100ms loop</span>
+    </div>
+
+    <div class="layer-stack">
+      <div class="layer">
+        <div class="layer-num">0</div>
+        <div class="layer-body">
+          <div class="layer-name">DATA OMNIBUS</div>
+          <div class="layer-modules">NexusDataEngine · live_data_feeder · connector · 15 exchanges · WebSocket streams · macro feeds · on-chain</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-cyan">15</div>
+          <div class="layer-metric-label">EXCHANGES LIVE</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">1</div>
+        <div class="layer-body">
+          <div class="layer-name">NEURAL SWARM</div>
+          <div class="layer-modules">8-arch DenseNeuronCluster · CNN · LSTM · Transformer · TCN · GRU · WaveNet · Attention · Capsule · 48-dim feature space</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-purple">8</div>
+          <div class="layer-metric-label">ARCHITECTURES</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">2</div>
+        <div class="layer-body">
+          <div class="layer-name">RL SOUL CLUSTER</div>
+          <div class="layer-modules">15 engines: APEX · PHANTOM · STORM · ORACLE · VENOM · HYDRA · INFINITY · NEXUS · SHADOW · TITAN · GHOST · NOVA · PULSE · ECHO · ZERO</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-purple">15</div>
+          <div class="layer-metric-label">RL SOULS</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">3</div>
+        <div class="layer-body">
+          <div class="layer-name">EVOLUTIONARY GENOME</div>
+          <div class="layer-modules">NSGA-II multi-objective GA · MAP-Elites quality-diversity · 100+ financial genes · Claude API Council debate · autonomous code synthesis</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-gold">100+</div>
+          <div class="layer-metric-label">GENES</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">4</div>
+        <div class="layer-body">
+          <div class="layer-name">REGIME ORACLE</div>
+          <div class="layer-modules">12 market regimes live classification · Stealth Accumulation · Markup · Distribution · Markdown · Ranging · Parabolic · Capitulation · Flash Crash · Manipulated</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-gold">12</div>
+          <div class="layer-metric-label">REGIMES</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">5</div>
+        <div class="layer-body">
+          <div class="layer-name">ADVERSARIAL SHIELD</div>
+          <div class="layer-modules">7 trap types: bull_trap · bear_trap · stop_hunt · wash_trade · spoof_wall · news_reversal · liquidity_vacuum · false_signal_prob detection</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-red">7</div>
+          <div class="layer-metric-label">TRAP TYPES</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">6</div>
+        <div class="layer-body">
+          <div class="layer-name">META-LEARNER</div>
+          <div class="layer-modules">Uczy się którą warstwę ufać w którym reżimie · Bayesian weights · stacking · dynamiczna alokacja wag między silnikami RL</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-cyan">∞</div>
+          <div class="layer-metric-label">ADAPTIVE</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">7</div>
+        <div class="layer-body">
+          <div class="layer-name">PREDICTIVE ENGINE</div>
+          <div class="layer-modules">Multi-horizon forecasting 1s→4h · Kalman Filter · HMM · GARCH volatility · Hurst exponent · Fractal Dimension · VPIN order flow</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-cyan">7</div>
+          <div class="layer-metric-label">HORIZONS</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">8</div>
+        <div class="layer-body">
+          <div class="layer-name">POSITION INTELLIGENCE</div>
+          <div class="layer-modules">Kelly Criterion · CVaR · volatility-adjusted sizing · Optimal f · Anti-Martingale · 10–25% capital per trade · dynamic leverage</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-green">10×</div>
+          <div class="layer-metric-label">MAX LEVERAGE</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">9</div>
+        <div class="layer-body">
+          <div class="layer-name">CIRCUIT BREAKERS</div>
+          <div class="layer-modules">Hard stops · 4% daily DD limit · 12% global DD circuit breaker · max 6 concurrent positions · per-exchange limits · correlation filter</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-red">4%</div>
+          <div class="layer-metric-label">DAILY DD LIMIT</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="layer-num">10</div>
+        <div class="layer-body">
+          <div class="layer-name">SELF-OPTIMIZER</div>
+          <div class="layer-modules">Rewrites own strategy weights hourly · AST-level code repair · ClaudeHealer API · XP reward system · rollback safety · SelfEvolver learns which fixes work</div>
+        </div>
+        <div class="layer-right">
+          <div class="layer-metric glow-amber">1h</div>
+          <div class="layer-metric-label">REWRITE CYCLE</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 3: MODULES DETAIL ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <span class="section-title">MODULE REFERENCE — WSZYSTKIE PLIKI</span>
+      <span class="section-desc">20 modułów · click dla szczegółów</span>
+    </div>
+
+    <div class="module-grid">
+
+      <!-- live_data_feeder -->
+      <div class="module-card accent-cyan">
+        <div class="module-header">
+          <div>
+            <div class="module-name">LIVE DATA FEEDER</div>
+            <div class="module-file">live_data_feeder.py</div>
+          </div>
+          <div class="module-badge badge-cyan">DATA</div>
+        </div>
+        <div class="module-desc">
+          Pobiera dane publiczne z 15 giełd równolegle bez klucza API. Agreguje ticki, OHLCV, orderbook, trades, funding rates i Open Interest. Mediana ceny jako ochrona przed outlierami jednej giełdy.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Giełdy:</span><span class="spec-val">15</span></div>
+          <div class="spec-item"><span class="spec-key">API Key:</span><span class="spec-val">NIE</span></div>
+          <div class="spec-item"><span class="spec-key">Poll:</span><span class="spec-val">15s</span></div>
+          <div class="spec-item"><span class="spec-key">OHLCV refresh:</span><span class="spec-val">5min</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">KLASY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">MultiExchangeFeeder</span><span class="component-detail"> — główny orchestrator</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">ExchangeConnector</span><span class="component-detail"> — rate-limited ccxt wrapper</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">LiveDataTrainingAdapter</span><span class="component-detail"> — adapter do RL</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">AggregatedMarketState</span><span class="component-detail"> — zagregowany stan</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">CrossExchangeArbitrageDetector</span><span class="component-detail"> — arb signal</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- nexus_data_engine -->
+      <div class="module-card accent-cyan">
+        <div class="module-header">
+          <div>
+            <div class="module-name">NEXUS DATA ENGINE</div>
+            <div class="module-file">nexus_data_engine.py</div>
+          </div>
+          <div class="module-badge badge-cyan">DATA</div>
+        </div>
+        <div class="module-desc">
+          Zaawansowany silnik danych z WebSocket streaming. Integruje się z NexusPrimeBrain jako główne źródło danych live. Obsługuje Kraken, Bybit, Binance z persist'encją i cache.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Protocol:</span><span class="spec-val">WS + REST</span></div>
+          <div class="spec-item"><span class="spec-key">Redis:</span><span class="spec-val">Optional</span></div>
+          <div class="spec-item"><span class="spec-key">Cache:</span><span class="spec-val">SQLite</span></div>
+          <div class="spec-item"><span class="spec-key">API:</span><span class="spec-val">FastAPI</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">INTEGRACJA</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">nexus_prime_brain.py</span><span class="component-detail"> → importuje NexusDataEngine</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">live_data_feeder.py</span><span class="component-detail"> → alternatywny/uzupełniający</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- connector -->
+      <div class="module-card accent-cyan">
+        <div class="module-header">
+          <div>
+            <div class="module-name">EXCHANGE CONNECTOR</div>
+            <div class="module-file">connector.py</div>
+          </div>
+          <div class="module-badge badge-cyan">DATA</div>
+        </div>
+        <div class="module-desc">
+          Quantum Trader multi-exchange connector z autentykacją. Market/limit orders, OCO, trailing stop, orderbook streaming. Obsługuje Binance, Bybit, OKX z retry logiką.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Exchanges:</span><span class="spec-val">Binance·Bybit·OKX</span></div>
+          <div class="spec-item"><span class="spec-key">Order types:</span><span class="spec-val">Market·Limit·OCO</span></div>
+          <div class="spec-item"><span class="spec-key">Trailing:</span><span class="spec-val">✓</span></div>
+          <div class="spec-item"><span class="spec-key">Streaming:</span><span class="spec-val">✓</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">KLASY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">ExchangeManager</span><span class="component-detail"> — routing multi-exchange</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">OrderResult</span><span class="component-detail"> — wynik zlecenia</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">Position</span><span class="component-detail"> — stan pozycji</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- nexus_prime_brain -->
+      <div class="module-card accent-purple">
+        <div class="module-header">
+          <div>
+            <div class="module-name">NEXUS PRIME BRAIN</div>
+            <div class="module-file">nexus_prime_brain.py</div>
+          </div>
+          <div class="module-badge badge-purple">CORE</div>
+        </div>
+        <div class="module-desc">
+          Centralny mózg całego systemu. 11 warstw inteligencji, 64-wymiarowa przestrzeń stanów, pętla decyzyjna sub-100ms. Trzy tryby: PAPER / LIVE / SHADOW. Integruje wszystkie inne moduły.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">State dim:</span><span class="spec-val">64</span></div>
+          <div class="spec-item"><span class="spec-key">Actions:</span><span class="spec-val">5 (S.BUY→S.SELL)</span></div>
+          <div class="spec-item"><span class="spec-key">Loop:</span><span class="spec-val">&lt;100ms</span></div>
+          <div class="spec-item"><span class="spec-key">Buffer:</span><span class="spec-val">100,000</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">KLUCZOWE KOMPONENTY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">DenseNeuronCluster</span><span class="component-detail"> — 8-arch neural swarm</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">RegimeOracle</span><span class="component-detail"> — 12 regime classifier</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">EvolutionaryGenome</span><span class="component-detail"> — 100+ genes</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">CircuitBreakers</span><span class="component-detail"> — hard stops</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">SimulationBridge</span><span class="component-detail"> — historical backtest</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">BrainMemory</span><span class="component-detail"> — SQLite persistence</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- rl_engines_v2 -->
+      <div class="module-card accent-purple">
+        <div class="module-header">
+          <div>
+            <div class="module-name">RL ENGINES V2</div>
+            <div class="module-file">rl_engines_v2.py</div>
+          </div>
+          <div class="module-badge badge-purple">RL CLUSTER</div>
+        </div>
+        <div class="module-desc">
+          15 autonomicznych silników Reinforcement Learning ("Soul Engines"). Każdy implementuje inny algorytm. Współdzielą pamięć przez SwarmMemory i głosują nad decyzjami przez ExtendedRLOrchestrator.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Engines:</span><span class="spec-val">15</span></div>
+          <div class="spec-item"><span class="spec-key">Voting:</span><span class="spec-val">Ensemble</span></div>
+          <div class="spec-item"><span class="spec-key">Memory:</span><span class="spec-val">Shared ring</span></div>
+          <div class="spec-item"><span class="spec-key">Gamma:</span><span class="spec-val">0.995</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">SILNIKI (pierwsze 8)</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">APEX</span><span class="component-detail"> — Distributed prioritized RL</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">PHANTOM</span><span class="component-detail"> — Ghost PPO z entropy bonus</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">ORACLE</span><span class="component-detail"> — Predictive Dreamer-like</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">HYDRA</span><span class="component-detail"> — Multi-head SAC</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">INFINITY</span><span class="component-detail"> — Asymptotic TD3</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">STORM</span><span class="component-detail"> — Noisy Network DQN</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- kraken_god -->
+      <div class="module-card accent-purple">
+        <div class="module-header">
+          <div>
+            <div class="module-name">KRAKEN GOD</div>
+            <div class="module-file">kraken_god.py</div>
+          </div>
+          <div class="module-badge badge-purple">APEX ENTITY</div>
+        </div>
+        <div class="module-desc">
+          Finalna forma systemu. Autonomiczny byt tradingowy z 8 architekturami neuronowymi, 15 RL engines i dostępem do 12 giełd. Multi-Timeframe confluence (1s→4h). Nigdy nie śpi.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Exchanges:</span><span class="spec-val">12</span></div>
+          <div class="spec-item"><span class="spec-key">TF range:</span><span class="spec-val">1s · 5s · 1m · 5m · 15m · 1h · 4h</span></div>
+          <div class="spec-item"><span class="spec-key">Neural:</span><span class="spec-val">CNN·LSTM·Transformer·TCN·GRU·WaveNet·Attention·Capsule</span></div>
+          <div class="spec-item"><span class="spec-key">Loop:</span><span class="spec-val">Autonomous ∞</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">SPECJALNE MODUŁY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">UniverseScanner</span><span class="component-detail"> — odkrywa wszystkie pary dynamicznie</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">OrderFlowIntelligence</span><span class="component-detail"> — VPIN·delta·liquidation maps</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">AntiDestructionShield</span><span class="component-detail"> — circuit breakers</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- nexus_genesis_engine -->
+      <div class="module-card accent-gold">
+        <div class="module-header">
+          <div>
+            <div class="module-name">GENESIS ENGINE</div>
+            <div class="module-file">nexus_genesis_engine.py</div>
+          </div>
+          <div class="module-badge badge-gold">EVOLUTION</div>
+        </div>
+        <div class="module-desc">
+          Samorzutnie ewoluujący programista AI. Używa NSGA-II i MAP-Elites do optymalizacji genomu strategii. Real Claude API Council – wieloagentowa debata nad zmianami kodu. AST validation + sandboxed testing przed wdrożeniem.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Algorithm:</span><span class="spec-val">NSGA-II + MAP-Elites</span></div>
+          <div class="spec-item"><span class="spec-key">Council:</span><span class="spec-val">Claude API multi-agent</span></div>
+          <div class="spec-item"><span class="spec-key">Safety:</span><span class="spec-val">Rollback + AST validation</span></div>
+          <div class="spec-item"><span class="spec-key">Knowledge:</span><span class="spec-val">SQLite + JSON</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">KOMPONENTY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">SkillHunter</span><span class="component-detail"> — PyPI discovery + auto-install</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">FinancialGenome</span><span class="component-detail"> — 100+ trading genes</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">SandboxTester</span><span class="component-detail"> — izolowane testy nowego kodu</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- nexus_swing_engine -->
+      <div class="module-card accent-gold">
+        <div class="module-header">
+          <div>
+            <div class="module-name">SWING ENGINE</div>
+            <div class="module-file">nexus_swing_engine.py</div>
+          </div>
+          <div class="module-badge badge-gold">SIGNAL</div>
+        </div>
+        <div class="module-desc">
+          Średnioterminowy silnik transakcyjny z 7 niezależnymi warstwami sygnałowymi. Wchodzi tylko przy confidence ≥ 0.87 (minimum 5/7 warstw zgodnych). Dźwignia x10, alokacja 10–25% kapitału.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Leverage:</span><span class="spec-val">×10</span></div>
+          <div class="spec-item"><span class="spec-key">Confidence gate:</span><span class="spec-val">≥ 0.87</span></div>
+          <div class="spec-item"><span class="spec-key">Capital/trade:</span><span class="spec-val">10–25%</span></div>
+          <div class="spec-item"><span class="spec-key">RR ratio:</span><span class="spec-val">2.8 : 1</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">7 WARSTW SYGNAŁOWYCH</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">1.</span><span class="component-name">TREND</span><span class="component-detail"> — EMA stack + ADX + Ichimoku (w=0.22)</span></div>
+            <div class="component-item"><span class="component-bullet">2.</span><span class="component-name">MOMENTUM</span><span class="component-detail"> — RSI + MACD + Stoch-RSI + Williams%R (w=0.20)</span></div>
+            <div class="component-item"><span class="component-bullet">3.</span><span class="component-name">VOLUME</span><span class="component-detail"> — OBV + VWAP deviation + CVD (w=0.15)</span></div>
+            <div class="component-item"><span class="component-bullet">4.</span><span class="component-name">MARKET STRUCT</span><span class="component-detail"> — HH/HL + BOS + FVG (w=0.18)</span></div>
+            <div class="component-item"><span class="component-bullet">5.</span><span class="component-name">VOLATILITY</span><span class="component-detail"> — ATR regime + BB Squeeze + Keltner (w=0.10)</span></div>
+            <div class="component-item"><span class="component-bullet">6.</span><span class="component-name">FUNDING/OI</span><span class="component-detail"> — Funding bias + OI delta (w=0.08)</span></div>
+            <div class="component-item"><span class="component-bullet">7.</span><span class="component-name">CROSS-TF</span><span class="component-detail"> — 1h/4h/1d agreement (w=0.07)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- nexus_swarm -->
+      <div class="module-card accent-gold">
+        <div class="module-header">
+          <div>
+            <div class="module-name">NEXUS SWARM</div>
+            <div class="module-file">nexus_swarm.py</div>
+          </div>
+          <div class="module-badge badge-gold">SCALP</div>
+        </div>
+        <div class="module-desc">
+          1000 autonomicznych botów scalperskich. Każdy bot posiada dedykowaną parę walutową na zawsze. Wspólna pamięć ring do dzielenia wyuczonych thresholdów między botami.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Bots:</span><span class="spec-val">1000</span></div>
+          <div class="spec-item"><span class="spec-key">Target:</span><span class="spec-val">0.1% / trade</span></div>
+          <div class="spec-item"><span class="spec-key">Trades/bot:</span><span class="spec-val">200/day</span></div>
+          <div class="spec-item"><span class="spec-key">Latency:</span><span class="spec-val">&lt;50ms logic</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">ARCHITEKTURA</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">PairAuction</span><span class="component-detail"> — score + assign 1 pair per bot</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">MicroSignalEngine</span><span class="component-detail"> — OB imbalance + tape + EMA</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">NanoExecutor</span><span class="component-detail"> — entry → SL/TP → exit</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">SwarmIntelligence</span><span class="component-detail"> — shared memory ring</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- self_healing_engine -->
+      <div class="module-card accent-amber">
+        <div class="module-header">
+          <div>
+            <div class="module-name">SELF-HEALING ENGINE</div>
+            <div class="module-file">self_healing_engine.py</div>
+          </div>
+          <div class="module-badge badge-amber">OPS</div>
+        </div>
+        <div class="module-desc">
+          Supreme Self-Healing Superintelligence. Automatycznie wykrywa, diagnozuje i naprawia błędy we wszystkich modułach. 25 strategii naprawczych, NLP analiza logów, AST-level code repair, Claude API jako fallback dla głębokiej diagnozy.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Heal strategies:</span><span class="spec-val">25</span></div>
+          <div class="spec-item"><span class="spec-key">Error signatures:</span><span class="spec-val">60+</span></div>
+          <div class="spec-item"><span class="spec-key">Deep repair:</span><span class="spec-val">AST-level</span></div>
+          <div class="spec-item"><span class="spec-key">Fallback:</span><span class="spec-val">Claude API</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">KOMPONENTY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">ModuleRegistry</span><span class="component-detail"> — discovers + wires ALL modules</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">DependencyDoctor</span><span class="component-detail"> — auto-installs packages</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">IntegrationBus</span><span class="component-detail"> — typed message routing</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">RewardSystem</span><span class="component-detail"> — XP za każdy heal</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">HealthOracle</span><span class="component-detail"> — predictive health scoring</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">CircuitGuardian</span><span class="component-detail"> — per-module circuit breakers</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- omega_telegram_bridge -->
+      <div class="module-card accent-amber">
+        <div class="module-header">
+          <div>
+            <div class="module-name">OMEGA TELEGRAM BRIDGE</div>
+            <div class="module-file">omega_telegram_bridge.py</div>
+          </div>
+          <div class="module-badge badge-amber">INTERFACE</div>
+        </div>
+        <div class="module-desc">
+          Głęboka integracja Telegram z systemem self-healing. AI Agent z dostępem do wszystkich plików systemu. Kontrola przez naturalne polecenia językowe. Push notifications o zdarzeniach. Edycja strategii przez Claude API.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Interface:</span><span class="spec-val">Natural Language</span></div>
+          <div class="spec-item"><span class="spec-key">Push:</span><span class="spec-val">Real-time events</span></div>
+          <div class="spec-item"><span class="spec-key">File ops:</span><span class="spec-val">Read + Edit .py</span></div>
+          <div class="spec-item"><span class="spec-key">Code edit:</span><span class="spec-val">Claude API</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">AGENTY</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">NexusOmegaAgent</span><span class="component-detail"> — AI z dostępem do systemu</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">LiveEventPusher</span><span class="component-detail"> — push on system events</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">CodeQualityRanker</span><span class="component-detail"> — ranki botów</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">StrategyEditor</span><span class="component-detail"> — edycja live</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">OmegaEventBus</span><span class="component-detail"> — IntegrationBus subscriber</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ultimate_training + merged_gauntlet -->
+      <div class="module-card accent-red">
+        <div class="module-header">
+          <div>
+            <div class="module-name">TRAINING GAUNTLET</div>
+            <div class="module-file">ultimate_training.py · merged_gauntlet.py</div>
+          </div>
+          <div class="module-badge badge-red">TRAINING</div>
+        </div>
+        <div class="module-desc">
+          "Jeśli przeżyjesz to, przeżyjesz wszystko." 5+ lat syntetycznych danych, 47 kategorii ekstremalnych eventów, 12 reżimów rynkowych, adversarial training z 7 typami pułapek. Curriculum learning: zaczyna zarządzalnie → eskaluje do niemożliwego.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Ticks total:</span><span class="spec-val">~990,000</span></div>
+          <div class="spec-item"><span class="spec-key">Events:</span><span class="spec-val">47 (2019–2024)</span></div>
+          <div class="spec-item"><span class="spec-key">Regimes:</span><span class="spec-val">12</span></div>
+          <div class="spec-item"><span class="spec-key">Pairs:</span><span class="spec-val">12 simultaneous</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">ZDARZENIA (wybrane)</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">Black Thursday 2020</span><span class="component-detail"> — BTC -52% w 24h</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">Luna Collapse 2022</span><span class="component-detail"> — -99% w 72h</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">FTX Bankruptcy 2022</span><span class="component-detail"> — systemowe zarażenie</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">Yen Carry Unwind 2024</span><span class="component-detail"> — BTC -25% macro</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- position_manager -->
+      <div class="module-card accent-green">
+        <div class="module-header">
+          <div>
+            <div class="module-name">POSITION MANAGER</div>
+            <div class="module-file">position_manager.py</div>
+          </div>
+          <div class="module-badge badge-green">RISK</div>
+        </div>
+        <div class="module-desc">
+          Zarządzanie cyklem życia pozycji. Kelly Criterion + CVaR + volatility-adjusted sizing. Dynamic SL/TP z trailing stop. Circuit breakers na drawdown. Ewidencja w SQLite.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Sizing:</span><span class="spec-val">Kelly + CVaR</span></div>
+          <div class="spec-item"><span class="spec-key">Trailing:</span><span class="spec-val">ATR-based</span></div>
+          <div class="spec-item"><span class="spec-key">Max DD:</span><span class="spec-val">12%</span></div>
+          <div class="spec-item"><span class="spec-key">Daily limit:</span><span class="spec-val">4%</span></div>
+        </div>
+        <div class="module-components">
+          <div class="component-title">FUNKCJE</div>
+          <div class="component-list">
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">open_position</span><span class="component-detail"> — z automatycznym SL/TP</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">update_trailing</span><span class="component-detail"> — rolling update</span></div>
+            <div class="component-item"><span class="component-bullet">▸</span><span class="component-name">equity_curve</span><span class="component-detail"> — real-time tracking</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- main_v3 -->
+      <div class="module-card accent-green">
+        <div class="module-header">
+          <div>
+            <div class="module-name">QUANTUM MAIN v3</div>
+            <div class="module-file">main_v3.py</div>
+          </div>
+          <div class="module-badge badge-green">ORCHESTRATOR</div>
+        </div>
+        <div class="module-desc">
+          Główny orchestrator systemu Quantum Trader v3. HMM + GARCH + Hurst + Fractal. Double DQN + Prioritized Replay. CMA-ES + Population-Based Training. Exchange DNA – każda giełda ma własną strategię.
+        </div>
+        <div class="module-specs">
+          <div class="spec-item"><span class="spec-key">Regime:</span><span class="spec-val">HMM + GARCH</span></div>
+          <div class="spec-item"><span class="spec-key">ML:</span><span class="spec-val">Double DQN + PBT</span></div>
+          <div class="spec-item"><span class="spec-key">Opt:</span><span class="spec-val">CMA-ES + NSGA-II</span></div>
+          <div class="spec-item"><span class="spec-key">Risk:</span><span class="spec-val">CVaR + Optimal f</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ SECTION 4: RL SOUL ENGINES ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <span class="section-title">15 RL SOUL ENGINES — KLASTER ŚWIADOMOŚCI</span>
+      <span class="section-desc">rl_engines_v2.py · Ensemble voting · Shared memory ring</span>
+    </div>
+
+    <div class="engines-grid">
+      <div class="engine-card">
+        <div class="engine-name">APEX</div>
+        <div class="engine-type">Distributed Prioritized Experience Replay</div>
+        <div class="engine-spec">Multi-actor · priority buffer · async learning</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">PHANTOM</div>
+        <div class="engine-type">Ghost PPO + Entropy Bonus</div>
+        <div class="engine-spec">Policy gradient · KL penalty · value clip</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">ORACLE</div>
+        <div class="engine-type">Predictive World Model (Dreamer-like)</div>
+        <div class="engine-spec">Latent imagination · model-based planning</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">HYDRA</div>
+        <div class="engine-type">Multi-Head SAC</div>
+        <div class="engine-spec">Soft actor-critic · entropy tuning · multi-Q</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">INFINITY</div>
+        <div class="engine-type">Asymptotic TD3</div>
+        <div class="engine-spec">Twin delayed · policy smoothing · target delay</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">STORM</div>
+        <div class="engine-type">Noisy Network DQN</div>
+        <div class="engine-spec">Factorized noise · epsilon-greedy free</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">VENOM</div>
+        <div class="engine-type">Adversarial A3C</div>
+        <div class="engine-spec">Async A3C · adversarial perturbation</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">NEXUS</div>
+        <div class="engine-type">Meta-Gradient RL</div>
+        <div class="engine-spec">Meta-learning · adaptive gamma · inner loop</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">SHADOW</div>
+        <div class="engine-type">Distributional C51</div>
+        <div class="engine-spec">Return distribution · categorical projection</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">TITAN</div>
+        <div class="engine-type">Rainbow DQN</div>
+        <div class="engine-spec">All improvements combined · priority + dueling</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">GHOST</div>
+        <div class="engine-type">Curiosity-Driven ICM</div>
+        <div class="engine-spec">Intrinsic motivation · inverse model</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">NOVA</div>
+        <div class="engine-type">Quantile Regression DQN</div>
+        <div class="engine-spec">Risk-sensitive · IQN · implicit quantile</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">PULSE</div>
+        <div class="engine-type">Recurrent PPO + LSTM</div>
+        <div class="engine-spec">Partial observability · memory state</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">ECHO</div>
+        <div class="engine-type">Hindsight Experience Replay</div>
+        <div class="engine-spec">Goal-conditioned · sparse reward</div>
+      </div>
+      <div class="engine-card">
+        <div class="engine-name">ZERO</div>
+        <div class="engine-type">Self-Play AlphaZero-like</div>
+        <div class="engine-spec">MCTS · self-play · value + policy net</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 5: EXCHANGES ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <span class="section-title">MULTI-EXCHANGE HUB — 15 GIEŁD</span>
+      <span class="section-desc">Publiczne endpointy bez API key · Prywatne z kluczem · Futures + Spot</span>
+    </div>
+
+    <div class="exchanges-grid">
+      <div class="exchange-card">
+        <div class="exchange-name">Binance USDM</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat live">OI</span>
+          <span class="ex-feat live">WS</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Bybit Linear</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat live">OI</span>
+          <span class="ex-feat live">WS</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">OKX Swap</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat live">OI</span>
+          <span class="ex-feat live">WS</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">BitMEX</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat live">OI</span>
+          <span class="ex-feat">WS</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Phemex</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat">OI</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Bitget</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat">OI</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Gate.io</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat">OI</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">MEXC</div>
+        <div class="exchange-features">
+          <span class="ex-feat live">FUTURES</span>
+          <span class="ex-feat live">FUNDING</span>
+          <span class="ex-feat">OI</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Kraken</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat">FUTURES</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Bitfinex</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat">MARGIN</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">KuCoin</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat">FUTURES</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">HTX (Huobi)</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat">FUTURES</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">Deribit</div>
+        <div class="exchange-features">
+          <span class="ex-feat">OPTIONS</span>
+          <span class="ex-feat">FUTURES</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">BingX</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat live">FUTURES</span>
+        </div>
+      </div>
+      <div class="exchange-card">
+        <div class="exchange-name">CoinEx</div>
+        <div class="exchange-features">
+          <span class="ex-feat">SPOT</span>
+          <span class="ex-feat">FUTURES</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 6: RISK PARAMETERS ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <span class="section-title">RISK MANAGEMENT — PARAMETRY OCHRONY KAPITAŁU</span>
+      <span class="section-desc">Multi-layer protection · Hard stops · Circuit breakers</span>
+    </div>
+
+    <div class="risk-grid">
+      <div class="risk-item">
+        <div class="risk-label">Confidence Gate</div>
+        <div class="risk-value glow-gold">≥ 0.87</div>
+        <div class="risk-desc">Min. 5 z 7 warstw sygnałowych musi się zgadzać</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Dźwignia</div>
+        <div class="risk-value glow-cyan">× 10</div>
+        <div class="risk-desc">Maksymalna dźwignia — adaptacyjna per trade</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Alokacja / Trade</div>
+        <div class="risk-value glow-green">10–25%</div>
+        <div class="risk-desc">Zależna od confidence (linear mapping)</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Stop Loss</div>
+        <div class="risk-value glow-gold">1.8 × ATR</div>
+        <div class="risk-desc">ATR(14) na 4h timeframe</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Take Profit</div>
+        <div class="risk-value glow-green">2.8 : 1 RR</div>
+        <div class="risk-desc">Risk-Reward minimum 2.8x</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Trailing Stop</div>
+        <div class="risk-value glow-cyan">1.2 × ATR</div>
+        <div class="risk-desc">Aktywuje się po RR 1.5×</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Dzienny DD limit</div>
+        <div class="risk-value glow-red">4%</div>
+        <div class="risk-desc">Blokada na resztę dnia</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Circuit Breaker</div>
+        <div class="risk-value glow-red">12%</div>
+        <div class="risk-desc">Globalny maks. drawdown → STOP</div>
+      </div>
+      <div class="risk-item">
+        <div class="risk-label">Max pozycji</div>
+        <div class="risk-value glow-gold">6</div>
+        <div class="risk-desc">Globalne + 2 per giełda + korelacja filter</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 7: STARTUP SEQUENCE ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <span class="section-title">STARTUP SEQUENCE — KOLEJNOŚĆ URUCHOMIENIA</span>
+      <span class="section-desc">Zalecanypipeline od danych do live tradingu</span>
+    </div>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-step">KROK 01 · ZALEŻNOŚCI</div>
+        <div class="tl-title">Instalacja i konfiguracja</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">pip install ccxt numpy aiohttp fastapi uvicorn python-telegram-bot pandas</code><br><br>
+          Wypełnij <strong style="color:var(--bright)">settings.py</strong> kluczami API giełd + Telegram bot token + Claude API key. Ustaw <code style="color:var(--cyan)">dry_run = True</code> do walidacji.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 02 · TRAINING</div>
+        <div class="tl-title">Gauntlet Training — hartowanie RL engines</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python ultimate_training.py --levels all --fast</code><br><br>
+          Uruchamia <strong style="color:var(--bright)">merged_gauntlet.py</strong> + <strong style="color:var(--bright)">ultimate_training.py</strong>. Trenuje 15 soul engines na 5 latach syntetycznych danych + 47 historycznych eventach + adversarial pułapkach. Zapisuje modele do <code style="color:var(--cyan)">rl_models/</code>.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 03 · DATA FEED</div>
+        <div class="tl-title">Uruchom Live Data Feeder</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python live_data_feeder.py --fast</code><br><br>
+          Podłącza 15 giełd bez API keys. Zaczyna agregować live ticki, OHLCV, funding rates, OI. Callback do <strong style="color:var(--bright)">nexus_data_engine.py</strong>.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 04 · SELF-HEALING</div>
+        <div class="tl-title">Aktywuj Self-Healing Engine</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python self_healing_engine.py</code><br><br>
+          Rejestruje wszystkie moduły w ModuleRegistry. Uruchamia HealthOracle, IntegrationBus, CircuitGuardian. Od teraz system się sam naprawia.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 05 · BRAIN</div>
+        <div class="tl-title">Start Nexus Prime Brain (PAPER mode)</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python nexus_prime_brain.py --mode paper --with-data-engine</code><br><br>
+          Inicjalizuje 11 warstw inteligencji, 15 RL souls, 8 neural architectures. Podłącza do DataEngine. Zaczyna pętlę decyzyjną sub-100ms w trybie paper.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 06 · TELEGRAM</div>
+        <div class="tl-title">Aktywuj Omega Telegram Bridge</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python omega_telegram_bridge.py</code><br><br>
+          Łączy z botem Telegram. Od teraz możesz kontrolować cały system przez naturalne polecenia: <em style="color:var(--text)">"pokaż otwarte pozycje"</em>, <em style="color:var(--text)">"zmień confidence threshold na 0.90"</em>, <em style="color:var(--text)">"zatrzymaj swing engine"</em>.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 07 · GENESIS</div>
+        <div class="tl-title">Opcjonalnie: Genesis Engine (autonomiczna ewolucja)</div>
+        <div class="tl-body">
+          <code style="color:var(--cyan);font-size:10px;">python nexus_genesis_engine.py</code><br><br>
+          NSGA-II + MAP-Elites ewoluuje parametry strategii w tle. Claude API Council debatuje nad każdą zmianą kodu. AST validation przed wdrożeniem. Rollback safety w przypadku regresji.
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-step">KROK 08 · LIVE</div>
+        <div class="tl-title">Go LIVE — po walidacji paper mode</div>
+        <div class="tl-body">
+          Dopiero po co najmniej 2 tygodniach paper tradingu z pozytywnym wynikiem: zmień <code style="color:var(--cyan)">dry_run = False</code> w settings.py + uruchom z <code style="color:var(--cyan)">--mode live</code>. Mały kapitał na start, skaluj stopniowo.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DEPENDENCY MATRIX ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-num">08</span>
+      <span class="section-title">DEPENDENCY MATRIX — ZALEŻNOŚCI MIĘDZY MODUŁAMI</span>
+    </div>
+
+    <div class="dep-matrix">
+      <table>
+        <tr>
+          <th class="col-name">Moduł</th>
+          <th>Importuje z</th>
+          <th>Udostępnia dla</th>
+          <th>Protokół komunikacji</th>
+        </tr>
+        <tr>
+          <td><span class="dep-name">nexus_prime_brain.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">nexus_data_engine</span><span class="dep-badge imp">rl_engines_v2</span><span class="dep-badge imp">live_data_feeder</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">REST API :9001</span><span class="dep-badge exp">WebSocket</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">Direct import + Event callbacks</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">live_data_feeder.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">ccxt.async</span><span class="dep-badge imp">numpy</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">nexus_prime_brain</span><span class="dep-badge exp">nexus_swing_engine</span><span class="dep-badge exp">ultimate_training</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">Async callbacks (on_tick, on_ohlcv)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">rl_engines_v2.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">numpy</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">nexus_prime_brain</span><span class="dep-badge exp">kraken_god</span><span class="dep-badge exp">ultimate_training</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">get_rl_orchestrator() factory + SharedMemory ring</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">self_healing_engine.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">ALL modules</span><span class="dep-badge imp">Claude API</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">IntegrationBus</span><span class="dep-badge exp">omega_telegram</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">ModuleRegistry + typed IntegrationBus messages</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">omega_telegram_bridge.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">self_healing</span><span class="dep-badge imp">IntegrationBus</span><span class="dep-badge imp">Claude API</span><span class="dep-badge imp">telegram</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">User (Telegram)</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">OmegaEventBus subscriber + push notifications</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">nexus_swing_engine.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">live_data_feeder</span><span class="dep-badge imp">ccxt.async</span><span class="dep-badge imp">numpy</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">TradeSignal → position_manager</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">Async poll loop + direct executor calls</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">nexus_genesis_engine.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">Claude API</span><span class="dep-badge imp">AST</span><span class="dep-badge imp">sqlite3</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">Strategy mutations → ALL modules</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">File system writes + AST injection + rollback</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">ultimate_training.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">rl_engines_v2</span><span class="dep-badge imp">rl_engines</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">Saved models → rl_models/</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">Direct orchestrator.decide() + record_outcome()</span></td>
+        </tr>
+        <tr>
+          <td><span class="dep-name">main_v3.py</span></td>
+          <td><div class="dep-imports"><span class="dep-badge imp">connector</span><span class="dep-badge imp">position_manager</span><span class="dep-badge imp">pattern_engine</span><span class="dep-badge imp">settings</span></div></td>
+          <td><div class="dep-exports"><span class="dep-badge exp">server.py REST</span><span class="dep-badge exp">Telegram</span></div></td>
+          <td><span style="color:var(--text);font-size:9px;">asyncio.gather() orchestration</span></td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ FOOTER ══ -->
+  <div class="footer">
+    NEXUS PRIME BRAIN · KRAKEN ULTRA FINAL FORM · ARCHITECTURE v4.0 · 20 MODULES · 15 RL SOULS · 8 NEURAL ARCHITECTURES · 15 EXCHANGES · 1000 SWARM BOTS
+    <br><br>
+    START IN PAPER MODE · VALIDATE EVERY ASSUMPTION · REAL CAPITAL ONLY AFTER PROVEN EDGE
+  </div>
+
+</div>
+
+<script>
+  // Staggered card animations
+  document.querySelectorAll('.module-card').forEach((card, i) => {
+    card.style.animationDelay = `${i * 0.05}s`;
+    card.style.animation = 'slideUp 0.5s both';
+  });
+
+  document.querySelectorAll('.engine-card').forEach((card, i) => {
+    card.style.animationDelay = `${i * 0.04}s`;
+    card.style.animation = 'slideUp 0.4s both';
+  });
+
+  document.querySelectorAll('.layer').forEach((layer, i) => {
+    layer.style.animationDelay = `${i * 0.06}s`;
+    layer.style.animation = 'slideUp 0.5s both';
+  });
+
+  // Pulse all dots randomly
+  document.querySelectorAll('.flow-node-dot').forEach(dot => {
+    dot.style.animationDelay = `${Math.random() * 2}s`;
+  });
+</script>
+</body>
+</html>
