@@ -1,0 +1,198 @@
+modules = ["python-3.11"]
+run = "python start_all.py"
+entrypoint = "start_all.py"
+hidden = [".pythonlibs", "__pycache__", ".cache", "*.pyc", "logs/*.log"]
+
+[nix]
+channel = "stable-24_05"
+
+[languages]
+[languages.python3]
+pattern = "**/*.py"
+[languages.python3.languageServer]
+start = "pylsp"
+
+# ══════════════════════════════════════════════════════
+#  PORTY — mapowanie serwisów
+# ══════════════════════════════════════════════════════
+[[ports]]
+localPort = 8000
+externalPort = 80
+
+[[ports]]
+localPort = 8765
+externalPort = 8765
+
+[[ports]]
+localPort = 9001
+externalPort = 9001
+
+[[ports]]
+localPort = 8420
+externalPort = 8420
+
+# ══════════════════════════════════════════════════════
+#  WORKFLOWS
+# ══════════════════════════════════════════════════════
+
+[[workflows]]
+name = "Start System (DRY RUN)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python start_all.py --mode dry"
+
+[[workflows]]
+name = "Install Dependencies"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python install_deps.py --fast --required"
+
+[[workflows]]
+name = "Install All (ML/RL)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python install_deps.py"
+
+[[workflows]]
+name = "Train RL Engines"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python ultimate_training.py --levels all --fast"
+
+[[workflows]]
+name = "Nexus Launcher (All Pairs)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python nexus_launcher.py --top 100 --min-volume 500000"
+
+[[workflows]]
+name = "Swing Engine"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python nexus_swing_engine.py"
+
+[[workflows]]
+name = "Nexus Prime Brain (Paper)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python nexus_prime_brain.py --mode paper --with-data-engine"
+
+[[workflows]]
+name = "Nexus Swarm (Scalp)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python nexus_swarm.py"
+
+[[workflows]]
+name = "Omega Telegram Bridge"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python omega_telegram_bridge.py"
+
+[[workflows]]
+name = "Self-Healing Engine"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python self_healing_engine.py"
+
+[[workflows]]
+name = "Web Dashboard"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python serve.py"
+
+[[workflows]]
+name = "Live Data Monitor"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python live_data_feeder.py --fast --duration 0"
+
+[[workflows]]
+name = "Genesis Engine (Evolution)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python nexus_genesis_engine.py"
+
+[[workflows]]
+name = "Stress Test 10Y"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python stress_test_10y.py"
+
+[[workflows]]
+name = "Kraken God (Apex)"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python kraken_god.py"
+
+[[workflows]]
+name = "Live Paper Trader"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python live_paper_trader.py"
+
+[[workflows]]
+name = "Quantum Trader"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python quantum_trader.py"
+
+[[workflows]]
+name = "System Status Check"
+mode = "sequential"
+author = "agent"
+
+[[workflows.tasks]]
+task = "shell.exec"
+args = "python install_deps.py --check"
