@@ -10,15 +10,31 @@ Autonomiczny system tradingowy kryptowalut z wieloma silnikami AI/ML.
 
 ## Uruchamianie
 
-### Dashboard + Monitoring (domyślnie)
+### ✅ Natychmiastowy Start — Pełny System (Paper Mode)
+Oba workflow powinny być **już uruchomione** w tle:
+
+1. **Dashboard** — port 5000 (cyberpunk UI)
+2. **Live Paper Trader** — ATE w DRY RUN na danych live
+
+```bash
+# Wstaw do Preview pane — pokazuje się od razu na porcie 5000
+```
+
+### Dashboard + Monitoring (Alternative)
 ```bash
 python run.py                   # Port 5000 — cyberpunk dashboard
 ```
 
-### Autonomous Trading Engine (ATE) — Główny Silnik
+### Paper Trading (Alternative)
+```bash
+python autonomous_trading_engine.py     # DRY RUN — paper mode (live data, bez API keys)
+```
+
+### Autonomous Trading Engine (ATE) — Silnik Główny
+Aby zmienić zachowanie z shella:
 ```bash
 python ate.py                           # DRY RUN (test mode, bezpieczny)
-python ate.py --live                    # LIVE TRADING (prawdziwy kapitał!)
+python ate.py --live                    # LIVE TRADING (wymaga API keys w Secrets)
 python ate.py --confidence 0.90         # Wyższy próg sygnałów
 python ate.py --leverage 5              # Niższa dźwignia
 python ate.py --symbols BTC ETH SOL     # Własna lista symboli
