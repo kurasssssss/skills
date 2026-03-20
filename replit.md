@@ -9,37 +9,66 @@ Autonomiczny system tradingowy kryptowalut z wieloma silnikami AI/ML.
 **Capital:** $1000 (konfigurowalne przez `CAPITAL_USD` env var)
 
 ## Uruchamianie
-- **Punkt startowy:** `run.py`
-- **Dashboard:** http://localhost:5000 (cyberpunk UI)
-- **Polecenie:** `python run.py`
+
+### Dashboard + Monitoring (domyślnie)
+```bash
+python run.py                   # Port 5000 — cyberpunk dashboard
+```
+
+### Autonomous Trading Engine (ATE) — Główny Silnik
+```bash
+python ate.py                           # DRY RUN (test mode, bezpieczny)
+python ate.py --live                    # LIVE TRADING (prawdziwy kapitał!)
+python ate.py --confidence 0.90         # Wyższy próg sygnałów
+python ate.py --leverage 5              # Niższa dźwignia
+python ate.py --symbols BTC ETH SOL     # Własna lista symboli
+python ate.py --max-pos 8               # Max 8 pozycji jednocześnie
+python ate.py --port 8765               # REST API na porcie 8765
+```
 
 ## Struktura projektu
 
+### Entry Points
 ```
 /
-├── run.py                        # Punkt startowy — uruchamia dashboard
-├── main.py                       # Quantum Trader v3 orchestrator (główny silnik)
-├── quantum_trader.py             # Orkiestrator multi-giełdowy
-├── kraken_ultra.py               # Kraken Ultra główny bot
-├── kraken_god.py                 # KrakenGOD bot
-├── ai_trading_brain.py           # AI Trading Brain (GPT-5)
-├── advanced_trading.py           # Zaawansowane strategie tradingowe
-├── arbitrage_engine.py           # 500 botów arbitrażu
-├── nexus_swarm.py                # Rój 1000 botów
-├── nexus_prime_brain.py          # Brain centralny
-├── nexus_data_engine.py          # Silnik danych rynkowych
-├── nexus_genesis_engine.py       # Silnik ewolucji
-├── nexus_swing_engine.py         # Silnik swing tradingu
-├── neural_network.py             # LSTM + Transformer
-├── genetic_optimizer.py          # Optymalizator genetyczny
-├── rl_engines_v2.py              # 25 silników RL (PPO, A3C, DQN, SAC, TD3)
-├── self_healing_engine.py        # Auto-naprawa systemu
-├── live_data_feeder.py           # WebSocket feed danych
-├── omega_telegram_bridge.py      # Telegram bot (Kraken theme)
-├── telegram_interface.py         # Interfejs Telegram
-├── merged_gauntlet.py            # Training gauntlet
-├── ultimate_training.py          # Trening modeli
-├── stress_test_10y.py            # Test 10-letni
+├── run.py                           # Dashboard na porcie 5000
+├── ate.py                           # Autonomous Trading Engine (główny silnik)
+├── install_deps.py                  # Instalator zależności
+```
+
+### Core Trading Engines
+```
+├── autonomous_trading_engine.py      # ATE v1.0 — 8 równoległych pętli (2279 lin)
+├── main.py                          # Quantum Trader v3 orchestrator
+├── quantum_trader.py                # Orkiestrator multi-giełdowy
+├── kraken_ultra.py                  # Kraken Ultra (1000 botów)
+├── kraken_god.py                    # KrakenGOD bot
+├── ai_trading_brain.py              # AI Trading Brain (GPT-5)
+```
+
+### Strategy & Analysis Engines
+```
+├── advanced_trading.py              # Zaawansowane strategie (multi-timeframe)
+├── arbitrage_engine.py              # 500 botów arbitrażu (cross-pair, triangular)
+├── nexus_swarm.py                   # Rój 1000 botów
+├── nexus_prime_brain.py             # Brain centralny
+├── nexus_data_engine.py             # Silnik danych rynkowych + cache
+├── nexus_genesis_engine.py          # Silnik ewolucji strategii
+├── nexus_swing_engine.py            # Silnik swing tradingu
+├── neural_network.py                # LSTM + Transformer (ceny)
+├── genetic_optimizer.py             # Optymalizator genetyczny
+├── rl_engines_v2.py                 # 25 silników RL (PPO, A3C, DQN, SAC, TD3)
+```
+
+### Utilities & Support
+```
+├── self_healing_engine.py           # Auto-naprawa systemu
+├── live_data_feeder.py              # WebSocket feed danych
+├── omega_telegram_bridge.py         # Telegram bot (Kraken theme)
+├── telegram_interface.py            # Interfejs Telegram
+├── merged_gauntlet.py               # Training gauntlet
+├── ultimate_training.py             # Trening modeli
+├── stress_test_10y.py               # Test 10-letni
 │
 ├── config/
 │   └── settings.py               # Centralna konfiguracja (klucze z env vars)
@@ -81,21 +110,43 @@ Ustaw w Replit Secrets:
 - `CAPITAL_USD` — kapitał tradingowy (domyślnie 1000)
 - `MAX_POSITIONS` — maks. jednoczesnych pozycji (domyślnie 5)
 
-## Uruchamianie komponentów
+## Quick Commands
 
 ```bash
-# Dashboard (domyślnie startuje z run.py)
-python run.py
+# 🚀 Autonomous Trading Engine (GŁÓWNY SILNIK)
+python ate.py                   # DRY RUN (test mode)
+python ate.py --live            # LIVE TRADING
 
-# Główny trading engine
-python main.py
+# 📊 Dashboard + Monitoring
+python run.py                   # Port 5000
 
-# Kraken Ultra (1000 botów)
-python kraken_ultra.py
+# 🔧 Zaawansowane motory
+python main.py                  # Quantum Trader v3
+python kraken_ultra.py          # Kraken Ultra (1000 botów)
+python kraken_god.py            # KrakenGOD
+python ultimate_training.py     # Trening modeli
 
-# Trening modeli
-python ultimate_training.py
+# 📦 Zarządzanie zależnościami
+python install_deps.py          # Sprawdzenie/instalacja zależności
+python install_deps.py --check  # Tylko sprawdzenie
+python install_deps.py --fast   # Pomiń ciężkie ML paczki
 ```
+
+## Architektura ATE (Autonomous Trading Engine)
+
+ATE to główny autonomiczny silnik handlu z 8 równoległymi pętlami:
+
+1. **LiveDataBus** — agreguje ticki z WSZYSTKICH giełd równocześnie
+2. **TickProcessor** — buduje feature vector z każdego tiku (7 warstw)
+3. **SignalEngine** — ensemble 7-warstwowy z confidence gate ≥0.87
+4. **RiskGate** — portfolio guard, circuit breakers, korelacja
+5. **TradeExecutor** — market orders, SL/TP, retry logic
+6. **PositionMonitor** — trailing stop, forced exit, PnL tracking
+7. **HealthGuard** — self-healing, reconnect, error recovery
+8. **TelemetryServer** — live metrics, REST API status, konsola
+
+**Wspierane giełdy:** Binance, Bybit, OKX, Kraken, Gate, MEXC, Bitget, Phemex  
+**Domyślnie:** DRY RUN (test mode) — LIVE mode wymaga flagi `--live`
 
 ## Zależności
 Zainstalowane:
