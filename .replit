@@ -22,6 +22,10 @@ args = "Start application"
 task = "workflow.run"
 args = "Live Paper Trader"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Omega Max"
+
 [[workflows.workflow]]
 name = "Start application"
 author = "agent"
@@ -41,6 +45,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python -u autonomous_trading_engine.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Omega Max"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python -u omega_max.py --no-display"
 
 [workflows.workflow.metadata]
 outputType = "console"
