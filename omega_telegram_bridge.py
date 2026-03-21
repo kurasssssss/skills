@@ -59,6 +59,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 try:
     from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
     from telegram.error import TelegramError
+
     TELEGRAM_OK = True
 except ImportError:
     TELEGRAM_OK = False
@@ -66,14 +67,15 @@ except ImportError:
 # ── opcjonalne importy Anthropic ──────────────────────────────────────────────
 try:
     import anthropic as _anthropic_sdk
+
     CLAUDE_OK = True
 except ImportError:
     CLAUDE_OK = False
 
-UTC  = timezone.utc
+UTC = timezone.utc
 _NOW = lambda: datetime.now(UTC)
-_TS  = lambda: time.time()
-log  = logging.getLogger("OMEGA·TG·BRIDGE")
+_TS = lambda: time.time()
+log = logging.getLogger("OMEGA·TG·BRIDGE")
 
 # Upewnij się że katalogi istnieją
 Path("tg_data").mkdir(exist_ok=True)
@@ -87,57 +89,156 @@ Path("omega_data").mkdir(exist_ok=True)
 # Wszystkie pliki .py widoczne w projekcie Replit
 SYSTEM_FILES: Dict[str, Dict] = {
     # Boty tradingowe (priorytetowe)
-    "arbitrage_engine":     {"file": "arbitrage_engine.py",     "type": "bot",    "desc": "Silnik arbitrażu multi-giełdowego"},
-    "kraken_god":           {"file": "kraken_god.py",           "type": "bot",    "desc": "Główny bot Kraken Futures"},
-    "kraken_ultra":         {"file": "kraken_ultra.py",         "type": "bot",    "desc": "Kraken Ultra orchestrator"},
-    "council_trading_engine":{"file":"council_trading_engine.py","type": "bot",   "desc": "Council trading – głosowanie strategii"},
-    "nexus_prime_brain":    {"file": "nexus_prime_brain.py",    "type": "brain",  "desc": "Główny mózg decyzyjny Nexus"},
-    "nexus_swarm":          {"file": "nexus_swarm.py",          "type": "swarm",  "desc": "Rój 1000 botów"},
-    "rl_engines":           {"file": "rl_engines.py",           "type": "bot",    "desc": "15-silnikowy klaster RL"},
-    "neural_network":       {"file": "neural_network.py",       "type": "ml",     "desc": "Sieć neuronowa predykcji"},
+    "arbitrage_engine": {
+        "file": "arbitrage_engine.py",
+        "type": "bot",
+        "desc": "Silnik arbitrażu multi-giełdowego",
+    },
+    "kraken_god": {
+        "file": "kraken_god.py",
+        "type": "bot",
+        "desc": "Główny bot Kraken Futures",
+    },
+    "kraken_ultra": {
+        "file": "kraken_ultra.py",
+        "type": "bot",
+        "desc": "Kraken Ultra orchestrator",
+    },
+    "council_trading_engine": {
+        "file": "council_trading_engine.py",
+        "type": "bot",
+        "desc": "Council trading – głosowanie strategii",
+    },
+    "nexus_prime_brain": {
+        "file": "nexus_prime_brain.py",
+        "type": "brain",
+        "desc": "Główny mózg decyzyjny Nexus",
+    },
+    "nexus_swarm": {
+        "file": "nexus_swarm.py",
+        "type": "swarm",
+        "desc": "Rój 1000 botów",
+    },
+    "rl_engines": {
+        "file": "rl_engines.py",
+        "type": "bot",
+        "desc": "15-silnikowy klaster RL",
+    },
+    "neural_network": {
+        "file": "neural_network.py",
+        "type": "ml",
+        "desc": "Sieć neuronowa predykcji",
+    },
     # Silniki wspomagające
-    "nexus_data_engine":    {"file": "nexus_data_engine.py",    "type": "engine", "desc": "Zbieranie i przetwarzanie danych"},
-    "nexus_genesis_engine": {"file": "nexus_genesis_engine.py", "type": "engine", "desc": "Ewolucja strategii (MAP-Elites)"},
-    "self_healing_engine":  {"file": "self_healing_engine.py",  "type": "omega",  "desc": "Self-healing superinteligencja"},
-    "genetic_optimizer":    {"file": "genetic_optimizer.py",    "type": "ml",     "desc": "Optymalizator genetyczny"},
+    "nexus_data_engine": {
+        "file": "nexus_data_engine.py",
+        "type": "engine",
+        "desc": "Zbieranie i przetwarzanie danych",
+    },
+    "nexus_genesis_engine": {
+        "file": "nexus_genesis_engine.py",
+        "type": "engine",
+        "desc": "Ewolucja strategii (MAP-Elites)",
+    },
+    "self_healing_engine": {
+        "file": "self_healing_engine.py",
+        "type": "omega",
+        "desc": "Self-healing superinteligencja",
+    },
+    "genetic_optimizer": {
+        "file": "genetic_optimizer.py",
+        "type": "ml",
+        "desc": "Optymalizator genetyczny",
+    },
     # Backtesting / trening
-    "backtester":           {"file": "backtester.py",           "type": "test",   "desc": "Backtester historyczny"},
-    "simulation_runner":    {"file": "simulation_runner.py",    "type": "test",   "desc": "Runner symulacji"},
-    "run_backtest_integration":{"file":"run_backtest_integration.py","type":"test","desc":"Integracja backtestu"},
-    "merged_gauntlet":      {"file": "merged_gauntlet.py",      "type": "test",   "desc": "Gauntlet – 5-letni syntetyczny trening"},
+    "backtester": {
+        "file": "backtester.py",
+        "type": "test",
+        "desc": "Backtester historyczny",
+    },
+    "simulation_runner": {
+        "file": "simulation_runner.py",
+        "type": "test",
+        "desc": "Runner symulacji",
+    },
+    "run_backtest_integration": {
+        "file": "run_backtest_integration.py",
+        "type": "test",
+        "desc": "Integracja backtestu",
+    },
+    "merged_gauntlet": {
+        "file": "merged_gauntlet.py",
+        "type": "test",
+        "desc": "Gauntlet – 5-letni syntetyczny trening",
+    },
     # Infrastruktura
-    "bybit_fetcher":        {"file": "bybit_fetcher.py",        "type": "infra",  "desc": "Konektor Bybit"},
-    "launch_system":        {"file": "launch_system.py",        "type": "infra",  "desc": "System startowy"},
-    "main":                 {"file": "main.py",                 "type": "infra",  "desc": "Punkt wejścia systemu"},
-    "subscriber_interface": {"file": "subscriber_interface.py", "type": "infra",  "desc": "Interfejs subskrypcji"},
-    "subscription_manager": {"file": "subscription_manager.py", "type": "infra",  "desc": "Zarządzanie subskrypcjami"},
-    "telegram_interface":   {"file": "telegram_interface.py",   "type": "infra",  "desc": "Interfejs Telegram"},
-    "telegram_stats_provider":{"file":"telegram_stats_provider.py","type":"infra","desc":"Dostawca statystyk Telegram"},
+    "bybit_fetcher": {
+        "file": "bybit_fetcher.py",
+        "type": "infra",
+        "desc": "Konektor Bybit",
+    },
+    "launch_system": {
+        "file": "launch_system.py",
+        "type": "infra",
+        "desc": "System startowy",
+    },
+    "main": {"file": "main.py", "type": "infra", "desc": "Punkt wejścia systemu"},
+    "subscriber_interface": {
+        "file": "subscriber_interface.py",
+        "type": "infra",
+        "desc": "Interfejs subskrypcji",
+    },
+    "subscription_manager": {
+        "file": "subscription_manager.py",
+        "type": "infra",
+        "desc": "Zarządzanie subskrypcjami",
+    },
+    "telegram_interface": {
+        "file": "telegram_interface.py",
+        "type": "infra",
+        "desc": "Interfejs Telegram",
+    },
+    "telegram_stats_provider": {
+        "file": "telegram_stats_provider.py",
+        "type": "infra",
+        "desc": "Dostawca statystyk Telegram",
+    },
 }
 
 # Foldery danych
 SYSTEM_DIRS = [
-    "brain_state", "data", "exchange", "knowledge_base",
-    "kraken_ultra_data", "logs", "ml", "neural_models",
-    "omega_data", "risk", "rl_models", "tg_data", "memu",
+    "brain_state",
+    "data",
+    "exchange",
+    "knowledge_base",
+    "kraken_ultra_data",
+    "logs",
+    "ml",
+    "neural_models",
+    "omega_data",
+    "risk",
+    "rl_models",
+    "tg_data",
+    "memu",
 ]
 
 # Typy plików z emoji
 TYPE_EMOJI = {
-    "bot":    "🤖",
-    "brain":  "🧠",
-    "swarm":  "🐝",
-    "ml":     "🧬",
+    "bot": "🤖",
+    "brain": "🧠",
+    "swarm": "🐝",
+    "ml": "🧬",
     "engine": "⚙️",
-    "omega":  "🩺",
-    "test":   "🧪",
-    "infra":  "🔩",
+    "omega": "🩺",
+    "test": "🧪",
+    "infra": "🔩",
 }
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  FILE SYSTEM OPERATIONS  (pod nadzorem Omega)
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 class FileSystemOps:
     """
@@ -161,15 +262,16 @@ class FileSystemOps:
             log.warning(f"read_file {path}: {exc}")
             return None
 
-    def read_file_chunk(self, path: str, start_line: int = 1,
-                        end_line: int = 100) -> Tuple[str, int]:
+    def read_file_chunk(
+        self, path: str, start_line: int = 1, end_line: int = 100
+    ) -> Tuple[str, int]:
         """Wczytaj fragment pliku (start_line–end_line). Zwraca (tekst, total_lines)."""
         content = self.read_file(path)
         if not content:
             return ("", 0)
         lines = content.splitlines()
         total = len(lines)
-        chunk = lines[max(0, start_line - 1):end_line]
+        chunk = lines[max(0, start_line - 1) : end_line]
         return ("\n".join(chunk), total)
 
     def list_files(self, type_filter: Optional[str] = None) -> List[Dict]:
@@ -183,20 +285,23 @@ class FileSystemOps:
             lines = 0
             if p.exists():
                 try:
-                    lines = sum(1 for _ in p.open("r", encoding="utf-8",
-                                                    errors="replace"))
+                    lines = sum(
+                        1 for _ in p.open("r", encoding="utf-8", errors="replace")
+                    )
                 except Exception:
                     pass
-            result.append({
-                "name":    name,
-                "file":    meta["file"],
-                "type":    meta["type"],
-                "desc":    meta["desc"],
-                "exists":  p.exists(),
-                "size_kb": round(size / 1024, 1),
-                "lines":   lines,
-                "emoji":   TYPE_EMOJI.get(meta["type"], "📄"),
-            })
+            result.append(
+                {
+                    "name": name,
+                    "file": meta["file"],
+                    "type": meta["type"],
+                    "desc": meta["desc"],
+                    "exists": p.exists(),
+                    "size_kb": round(size / 1024, 1),
+                    "lines": lines,
+                    "emoji": TYPE_EMOJI.get(meta["type"], "📄"),
+                }
+            )
         return result
 
     def analyze_code_quality(self, path: str) -> Dict:
@@ -216,16 +321,13 @@ class FileSystemOps:
         except SyntaxError as exc:
             return {"error": f"SyntaxError: {exc}", "score": 0}
 
-        classes   = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+        classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
         functions = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
         async_fns = [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)]
-        all_fns   = functions + async_fns
+        all_fns = functions + async_fns
 
         # Docstringi
-        docstrings = sum(
-            1 for node in all_fns
-            if (ast.get_docstring(node) or "")
-        )
+        docstrings = sum(1 for node in all_fns if (ast.get_docstring(node) or ""))
         doc_ratio = docstrings / max(len(all_fns), 1)
 
         # Type hints
@@ -234,45 +336,57 @@ class FileSystemOps:
 
         # Złożoność cyklomatyczna
         branches = sum(
-            1 for node in ast.walk(tree)
-            if isinstance(node, (ast.If, ast.While, ast.For,
-                                  ast.ExceptHandler, ast.With))
+            1
+            for node in ast.walk(tree)
+            if isinstance(
+                node, (ast.If, ast.While, ast.For, ast.ExceptHandler, ast.With)
+            )
         )
         cyclomatic = 1 + branches
 
         # Wzorce tradingowe
         content_lower = content.lower()
         trading_patterns = {
-            "strategy":    any(kw in content_lower for kw in ["strategy", "signal", "entry", "exit"]),
-            "risk_mgmt":   any(kw in content_lower for kw in ["stop_loss", "take_profit", "sl", "tp", "risk"]),
-            "position":    any(kw in content_lower for kw in ["position", "order", "trade", "pnl"]),
-            "async_io":    bool(async_fns),
+            "strategy": any(
+                kw in content_lower for kw in ["strategy", "signal", "entry", "exit"]
+            ),
+            "risk_mgmt": any(
+                kw in content_lower
+                for kw in ["stop_loss", "take_profit", "sl", "tp", "risk"]
+            ),
+            "position": any(
+                kw in content_lower for kw in ["position", "order", "trade", "pnl"]
+            ),
+            "async_io": bool(async_fns),
             "error_handling": "try:" in content or "except" in content,
-            "logging":     "log" in content_lower or "logger" in content_lower,
+            "logging": "log" in content_lower or "logger" in content_lower,
         }
         trading_score = sum(trading_patterns.values()) / len(trading_patterns) * 100
 
         # Finalna ocena (0–100)
         lines = content.count("\n") + 1
-        score = min(100, (
-            doc_ratio * 20 +
-            typed_ratio * 15 +
-            (min(cyclomatic, 50) / 50) * 15 +   # złożoność = dobre
-            trading_score * 0.3 +
-            min(lines / 50, 1.0) * 20            # objętość kodu
-        ))
+        score = min(
+            100,
+            (
+                doc_ratio * 20
+                + typed_ratio * 15
+                + (min(cyclomatic, 50) / 50) * 15  # złożoność = dobre
+                + trading_score * 0.3
+                + min(lines / 50, 1.0) * 20  # objętość kodu
+            ),
+        )
 
         return {
-            "path":          path,
-            "lines":         lines,
-            "classes":       len(classes),
-            "functions":     len(all_fns),
+            "path": path,
+            "lines": lines,
+            "classes": len(classes),
+            "functions": len(all_fns),
             "docstring_pct": round(doc_ratio * 100, 1),
-            "typed_pct":     round(typed_ratio * 100, 1),
-            "cyclomatic":    cyclomatic,
+            "typed_pct": round(typed_ratio * 100, 1),
+            "cyclomatic": cyclomatic,
             "trading_patterns": trading_patterns,
             "trading_score": round(trading_score, 1),
-            "score":         round(score, 1),
+            "score": round(score, 1),
         }
 
     def backup_file(self, path: str) -> Optional[str]:
@@ -286,8 +400,9 @@ class FileSystemOps:
         log.info(f"💾 Backup: {path} → {backup}")
         return str(backup)
 
-    def apply_patch(self, path: str, old_code: str, new_code: str,
-                    description: str = "") -> Dict:
+    def apply_patch(
+        self, path: str, old_code: str, new_code: str, description: str = ""
+    ) -> Dict:
         """
         Bezpieczna zamiana fragmentu kodu:
         1. Backup oryginału
@@ -309,20 +424,19 @@ class FileSystemOps:
         try:
             ast.parse(patched)
         except SyntaxError as exc:
-            return {"ok": False, "error": f"Błąd składni: {exc}",
-                    "backup": backup}
+            return {"ok": False, "error": f"Błąd składni: {exc}", "backup": backup}
 
         # Zapis
         try:
             Path(path).write_text(patched, encoding="utf-8")
             log.info(f"✏️  Patch zastosowany: {path} [{description}]")
             return {
-                "ok":          True,
-                "path":        path,
-                "backup":      backup,
+                "ok": True,
+                "path": path,
+                "backup": backup,
                 "description": description,
                 "lines_before": original.count("\n") + 1,
-                "lines_after":  patched.count("\n") + 1,
+                "lines_after": patched.count("\n") + 1,
             }
         except Exception as exc:
             # Przywróć backup
@@ -347,6 +461,7 @@ class FileSystemOps:
 #  CODE QUALITY RANKER  (rankuje boty wg jakości kodu + PnL)
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 class CodeQualityRanker:
     """
     Rankuje pliki botów według wielokryterialnej oceny:
@@ -358,8 +473,9 @@ class CodeQualityRanker:
         self._cache: Dict[str, Dict] = {}
         self._cache_ts: float = 0.0
 
-    def rank_bots(self, top_n: int = 10,
-                  type_filter: Optional[str] = None) -> List[Dict]:
+    def rank_bots(
+        self, top_n: int = 10, type_filter: Optional[str] = None
+    ) -> List[Dict]:
         """Zwróć top N botów posortowanych według jakości."""
         now = _TS()
         if now - self._cache_ts > 300:  # 5 minut cache
@@ -380,20 +496,22 @@ class CodeQualityRanker:
             if analysis.get("error"):
                 continue
 
-            results.append({
-                "rank":        0,
-                "name":        name,
-                "file":        meta["file"],
-                "type":        meta["type"],
-                "desc":        meta["desc"],
-                "emoji":       TYPE_EMOJI.get(meta["type"], "📄"),
-                "score":       analysis["score"],
-                "lines":       analysis["lines"],
-                "functions":   analysis["functions"],
-                "cyclomatic":  analysis["cyclomatic"],
-                "trading_score": analysis["trading_score"],
-                "docstring_pct": analysis["docstring_pct"],
-            })
+            results.append(
+                {
+                    "rank": 0,
+                    "name": name,
+                    "file": meta["file"],
+                    "type": meta["type"],
+                    "desc": meta["desc"],
+                    "emoji": TYPE_EMOJI.get(meta["type"], "📄"),
+                    "score": analysis["score"],
+                    "lines": analysis["lines"],
+                    "functions": analysis["functions"],
+                    "cyclomatic": analysis["cyclomatic"],
+                    "trading_score": analysis["trading_score"],
+                    "docstring_pct": analysis["docstring_pct"],
+                }
+            )
 
         results.sort(key=lambda x: x["score"], reverse=True)
         for i, r in enumerate(results, 1):
@@ -412,10 +530,7 @@ class CodeQualityRanker:
             return f"❌ Błąd analizy {name}: {a['error']}"
 
         tp = a["trading_patterns"]
-        patterns_txt = "\n".join(
-            f"  {'✅' if v else '❌'} {k}"
-            for k, v in tp.items()
-        )
+        patterns_txt = "\n".join(f"  {'✅' if v else '❌'} {k}" for k, v in tp.items())
         return (
             f"📊 *Analiza: {meta['file']}*\n\n"
             f"Ocena ogólna:   *{a['score']:.1f}/100*\n"
@@ -434,6 +549,7 @@ class CodeQualityRanker:
 #  OMEGA TELEGRAM AGENT  (AI agent z pełnym dostępem do systemu)
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 class NexusOmegaAgent:
     """
     Claude-powered agent z dostępem do:
@@ -451,17 +567,18 @@ class NexusOmegaAgent:
 
     MAX_CODE_CHUNK = 3500  # znaki na jedną wiadomość Telegram
 
-    def __init__(self, fs: FileSystemOps, ranker: CodeQualityRanker,
-                 agg=None, omega=None):
-        self.fs      = fs
-        self.ranker  = ranker
-        self.agg     = agg     # KrakenUltraAggregator
-        self.omega   = omega   # NexusOmega instance
-        self._cli    = None
-        self._hist:  Dict[int, List[Dict]] = defaultdict(list)
+    def __init__(
+        self, fs: FileSystemOps, ranker: CodeQualityRanker, agg=None, omega=None
+    ):
+        self.fs = fs
+        self.ranker = ranker
+        self.agg = agg  # KrakenUltraAggregator
+        self.omega = omega  # NexusOmega instance
+        self._cli = None
+        self._hist: Dict[int, List[Dict]] = defaultdict(list)
         self._daily_calls = 0
         self._daily_limit = 200
-        self._last_reset  = _TS()
+        self._last_reset = _TS()
 
         if CLAUDE_OK and os.getenv("ANTHROPIC_API_KEY"):
             try:
@@ -476,7 +593,7 @@ class NexusOmegaAgent:
         now = _TS()
         if now - self._last_reset > 86400:
             self._daily_calls = 0
-            self._last_reset  = now
+            self._last_reset = now
 
     def _build_system_prompt(self) -> str:
         """Buduje system prompt z aktualnym stanem systemu."""
@@ -540,8 +657,9 @@ FORMAT ODPOWIEDZI:
 - Odpowiadaj zwięźle, max 800 tokenów
 - Gdy pytanie dotyczy kodu, pytaj czy wysłać kod fragmentami"""
 
-    async def chat(self, chat_id: int, message: str,
-                   push_callback: Optional[Callable] = None) -> str:
+    async def chat(
+        self, chat_id: int, message: str, push_callback: Optional[Callable] = None
+    ) -> str:
         """
         Główna metoda chatu.
         push_callback: async fn(text) → dla wieloczęściowych odpowiedzi.
@@ -575,7 +693,7 @@ FORMAT ODPOWIEDZI:
                     max_tokens=1000,
                     system=self._build_system_prompt(),
                     messages=hist,
-                )
+                ),
             )
             self._daily_calls += 1
             answer = resp.content[0].text
@@ -592,8 +710,9 @@ FORMAT ODPOWIEDZI:
             log.warning(f"Agent chat error: {exc}")
             return f"⚠️ Błąd AI: {str(exc)[:100]}\n\n{self._offline_status()}"
 
-    async def _handle_special_intent(self, message: str, chat_id: int,
-                                      push_callback) -> Optional[str]:
+    async def _handle_special_intent(
+        self, message: str, chat_id: int, push_callback
+    ) -> Optional[str]:
         """
         Obsługuje komendy bez modelu AI (szybsze + tańsze):
         - top boty / ranking
@@ -622,7 +741,9 @@ FORMAT ODPOWIEDZI:
             return self._render_file_list()
 
         # ── HISTORIA HEALÓW ───────────────────────────────────────────────────
-        if re.search(r"historia\s+heal|napraw\w*\s+historia|ostatnie\s+heal", msg_lower):
+        if re.search(
+            r"historia\s+heal|napraw\w*\s+historia|ostatnie\s+heal", msg_lower
+        ):
             return self._render_heal_history()
 
         # ── ANALIZA PLIKU ─────────────────────────────────────────────────────
@@ -674,8 +795,9 @@ FORMAT ODPOWIEDZI:
         )
         return "\n".join(lines)
 
-    async def _send_file_code(self, name: str,
-                               push_callback: Optional[Callable]) -> str:
+    async def _send_file_code(
+        self, name: str, push_callback: Optional[Callable]
+    ) -> str:
         """Wysyła kod pliku w kawałkach."""
         meta = SYSTEM_FILES.get(name)
         if not meta:
@@ -695,22 +817,20 @@ FORMAT ODPOWIEDZI:
         header = (
             f"📄 *{meta['file']}*\n"
             f"_{meta['desc']}_\n"
-            f"Linie: {total_lines:,} | Rozmiar: {total/1024:.1f}KB\n"
+            f"Linie: {total_lines:,} | Rozmiar: {total / 1024:.1f}KB\n"
             f"{'─' * 25}"
         )
 
         # Podziel na kawałki i wyślij przez push_callback jeśli dostępny
         chunks = []
         for i in range(0, len(content), self.MAX_CODE_CHUNK):
-            chunk = content[i:i + self.MAX_CODE_CHUNK]
+            chunk = content[i : i + self.MAX_CODE_CHUNK]
             chunks.append(f"```python\n{chunk}\n```")
 
         if push_callback and len(chunks) > 1:
             await push_callback(header)
             for j, chunk in enumerate(chunks, 1):
-                await push_callback(
-                    f"_Część {j}/{len(chunks)}_\n{chunk}"
-                )
+                await push_callback(f"_Część {j}/{len(chunks)}_\n{chunk}")
             return f"✅ Wysłano kod `{meta['file']}` w {len(chunks)} częściach."
 
         if len(chunks) == 1:
@@ -719,7 +839,7 @@ FORMAT ODPOWIEDZI:
         # Zwróć tylko pierwszą część z info
         return (
             f"{header}\n\n{chunks[0]}\n\n"
-            f"_...plik ma jeszcze {len(chunks)-1} częsci. "
+            f"_...plik ma jeszcze {len(chunks) - 1} częsci. "
             f"Wysyłam przez push._"
         )
 
@@ -736,8 +856,7 @@ FORMAT ODPOWIEDZI:
             for f in flist:
                 status = "✅" if f["exists"] else "❌"
                 lines.append(
-                    f"  {status} `{f['file']}` "
-                    f"_{f['lines']:,} ln_ — {f['desc']}"
+                    f"  {status} `{f['file']}` _{f['lines']:,} ln_ — {f['desc']}"
                 )
         return "\n".join(lines)
 
@@ -790,10 +909,12 @@ FORMAT ODPOWIEDZI:
             if mods:
                 lines.append("*Moduły:*")
                 for mod_name, info in list(mods.items())[:8]:
-                    icon = {"healthy": "🟢", "degraded": "🟡",
-                            "crashed": "🔴", "disabled": "⚫"}.get(
-                        info.get("status", ""), "❓"
-                    )
+                    icon = {
+                        "healthy": "🟢",
+                        "degraded": "🟡",
+                        "crashed": "🔴",
+                        "disabled": "⚫",
+                    }.get(info.get("status", ""), "❓")
                     lines.append(
                         f"  {icon} `{mod_name}` "
                         f"{info.get('health', 0):.0f}% "
@@ -803,8 +924,7 @@ FORMAT ODPOWIEDZI:
         except Exception as exc:
             return f"❌ Błąd statusu Omega: {exc}"
 
-    async def _auto_apply_patches(self, answer: str,
-                                   chat_id: int) -> Optional[str]:
+    async def _auto_apply_patches(self, answer: str, chat_id: int) -> Optional[str]:
         """
         Wykrywa w odpowiedzi AI bloki PATCH i stosuje je automatycznie.
         Format: <<<PATCH: plik.py>>>
@@ -820,9 +940,12 @@ FORMAT ODPOWIEDZI:
         results = []
         for m in patch_re.finditer(answer):
             filename, old_code, new_code = m.group(1), m.group(2), m.group(3)
-            result = self.fs.apply_patch(filename, old_code.strip(),
-                                          new_code.strip(),
-                                          description=f"AI patch chat_id={chat_id}")
+            result = self.fs.apply_patch(
+                filename,
+                old_code.strip(),
+                new_code.strip(),
+                description=f"AI patch chat_id={chat_id}",
+            )
             if result["ok"]:
                 results.append(
                     f"✅ Patch zastosowany: `{filename}` "
@@ -836,14 +959,11 @@ FORMAT ODPOWIEDZI:
                         {"type": "ai_patch", "file": filename},
                     )
             else:
-                results.append(
-                    f"⚠️ Patch nieudany dla `{filename}`: {result['error']}"
-                )
+                results.append(f"⚠️ Patch nieudany dla `{filename}`: {result['error']}")
         return "\n".join(results) if results else None
 
     def _offline_status(self) -> str:
-        files_ok = sum(1 for m in SYSTEM_FILES.values()
-                       if Path(m["file"]).exists())
+        files_ok = sum(1 for m in SYSTEM_FILES.values() if Path(m["file"]).exists())
         return (
             f"*Stan systemu:*\n"
             f"Pliki dostępne: {files_ok}/{len(SYSTEM_FILES)}\n"
@@ -856,16 +976,18 @@ FORMAT ODPOWIEDZI:
 #  OMEGA EVENT PUSHER  (subskrybuje IntegrationBus → push Telegram)
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 @dataclass
 class PushFilter:
     """Filtr zdarzeń do push na Telegram."""
-    heal_events:      bool = True    # Udane naprawy
-    critical_errors:  bool = True    # Błędy krytyczne
-    module_crashes:   bool = True    # Crash modułu
-    file_changes:     bool = True    # Zmiany plików
-    level_ups:        bool = True    # Awans poziomu Omega
-    health_critical:  bool = True    # Zdrowie systemu < 50%
-    strategy_changes: bool = True    # Zmiany strategii
+
+    heal_events: bool = True  # Udane naprawy
+    critical_errors: bool = True  # Błędy krytyczne
+    module_crashes: bool = True  # Crash modułu
+    file_changes: bool = True  # Zmiany plików
+    level_ups: bool = True  # Awans poziomu Omega
+    health_critical: bool = True  # Zdrowie systemu < 50%
+    strategy_changes: bool = True  # Zmiany strategii
 
 
 class OmegaEventPusher:
@@ -884,20 +1006,20 @@ class OmegaEventPusher:
     POLL_INTERVAL = 10.0  # sekund
 
     def __init__(self, omega=None, bot_token: Optional[str] = None):
-        self.omega      = omega
-        self._token     = bot_token or os.getenv("TELEGRAM_BOT_TOKEN")
-        self._bot:      Optional[Bot] = None
-        self._subs:     Set[int] = self._load_subs()  # chat_ids
-        self._filters:  Dict[int, PushFilter] = defaultdict(PushFilter)
-        self._running   = False
-        self._task:     Optional[asyncio.Task] = None
-        self._lock      = asyncio.Lock()
+        self.omega = omega
+        self._token = bot_token or os.getenv("TELEGRAM_BOT_TOKEN",8063673751:AAGbPHABTag8yHWCBHf7n1NQde6wN8c0FM8) 
+        self._bot: Optional[Bot] = None
+        self._subs: Set[int] = self._load_subs()  # chat_ids
+        self._filters: Dict[int, PushFilter] = defaultdict(PushFilter)
+        self._running = False
+        self._task: Optional[asyncio.Task] = None
+        self._lock = asyncio.Lock()
 
         # Stan poprzedni dla wykrywania zmian
-        self._prev_health:  float = 100.0
-        self._prev_level:   int   = 1
-        self._prev_heals:   int   = 0
-        self._file_mtimes:  Dict[str, float] = {}
+        self._prev_health: float = 100.0
+        self._prev_level: int = 1
+        self._prev_heals: int = 0
+        self._file_mtimes: Dict[str, float] = {}
 
         if self._token and TELEGRAM_OK:
             self._bot = Bot(token=self._token)
@@ -917,8 +1039,7 @@ class OmegaEventPusher:
             json.dumps(list(self._subs)), encoding="utf-8"
         )
 
-    def subscribe(self, chat_id: int,
-                  filters: Optional[PushFilter] = None):
+    def subscribe(self, chat_id: int, filters: Optional[PushFilter] = None):
         """Subskrybuj push dla danego chat_id."""
         self._subs.add(chat_id)
         if filters:
@@ -930,8 +1051,7 @@ class OmegaEventPusher:
         self._subs.discard(chat_id)
         self._save_subs()
 
-    async def push(self, text: str, level: str = "info",
-                   keyboard=None):
+    async def push(self, text: str, level: str = "info", keyboard=None):
         """Push wiadomości do wszystkich subskrybentów."""
         if not self._bot or not self._subs:
             return
@@ -955,9 +1075,7 @@ class OmegaEventPusher:
             log.warning("📲 OmegaEventPusher: brak tokenu Telegram")
             return
         self._running = True
-        self._task = asyncio.create_task(
-            self._poll_loop(), name="omega_push_loop"
-        )
+        self._task = asyncio.create_task(self._poll_loop(), name="omega_push_loop")
         # Subskrybuj IntegrationBus jeśli Omega dostępna
         if self.omega and hasattr(self.omega, "bus"):
             self.omega.bus.subscribe("*", self._on_bus_event)
@@ -983,14 +1101,11 @@ class OmegaEventPusher:
             )
 
         elif topic == "heal_success":
-            mod  = msg.payload.get("module", "?")
+            mod = msg.payload.get("module", "?")
             strat = msg.payload.get("strategy", "?")
-            xp   = msg.payload.get("xp", 0)
+            xp = msg.payload.get("xp", 0)
             await self.push(
-                f"✅ *NAPRAWA UDANA*\n"
-                f"Moduł: `{mod}`\n"
-                f"Strategia: `{strat}`\n"
-                f"+{xp} XP",
+                f"✅ *NAPRAWA UDANA*\nModuł: `{mod}`\nStrategia: `{strat}`\n+{xp} XP",
             )
 
         elif topic == "module_crashed":
@@ -1005,7 +1120,7 @@ class OmegaEventPusher:
             )
 
         elif topic == "level_up":
-            lvl  = msg.payload.get("level", "?")
+            lvl = msg.payload.get("level", "?")
             name = msg.payload.get("name", "?")
             await self.push(
                 f"🆙 *AWANS OMEGA!*\n"
@@ -1015,11 +1130,9 @@ class OmegaEventPusher:
 
         elif topic in ("ai_patch", "file_changed", "strategy_changed"):
             fname = msg.payload.get("file", "?")
-            desc  = msg.payload.get("description", "edycja kodu")
+            desc = msg.payload.get("description", "edycja kodu")
             await self.push(
-                f"✏️ *ZMIANA PLIKU*\n"
-                f"Plik: `{fname}`\n"
-                f"Operacja: {desc}",
+                f"✏️ *ZMIANA PLIKU*\nPlik: `{fname}`\nOperacja: {desc}",
             )
 
     async def _poll_loop(self):
@@ -1041,8 +1154,8 @@ class OmegaEventPusher:
             r = s.get("reward", {})
 
             current_health = h.get("score", 100.0)
-            current_level  = r.get("level", 1)
-            current_heals  = r.get("total_heals", 0)
+            current_level = r.get("level", 1)
+            current_heals = r.get("total_heals", 0)
 
             # Awans poziomu
             if current_level > self._prev_level:
@@ -1063,8 +1176,7 @@ class OmegaEventPusher:
             # Powrót do zdrowia
             elif current_health >= 75 and self._prev_health < 50:
                 await self.push(
-                    f"✅ *SYSTEM ODZYSKAŁ ZDROWIE*\n"
-                    f"Aktualnie: {current_health:.0f}%"
+                    f"✅ *SYSTEM ODZYSKAŁ ZDROWIE*\nAktualnie: {current_health:.0f}%"
                 )
             self._prev_health = current_health
 
@@ -1089,7 +1201,7 @@ class OmegaEventPusher:
                 continue
             try:
                 mtime = p.stat().st_mtime
-                prev  = self._file_mtimes.get(name, 0)
+                prev = self._file_mtimes.get(name, 0)
                 if prev and mtime > prev:
                     await self.push(
                         f"✏️ *PLIK ZMIENIONY*\n"
@@ -1106,6 +1218,7 @@ class OmegaEventPusher:
 #  SCREEN RENDERER EXTENSION  (dodatkowe ekrany dla interfejsu Telegram)
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 class OmegaScreenExtension:
     """
     Rozszerza ScreenRenderer o nowe ekrany:
@@ -1117,11 +1230,16 @@ class OmegaScreenExtension:
 
     LOGO = "🩺 *NEXUS OMEGA BRIDGE*\n━━━━━━━━━━━━━━━━━━━━━━━\n"
 
-    def __init__(self, fs: FileSystemOps, ranker: CodeQualityRanker,
-                 agent: NexusOmegaAgent, pusher: OmegaEventPusher):
-        self.fs     = fs
+    def __init__(
+        self,
+        fs: FileSystemOps,
+        ranker: CodeQualityRanker,
+        agent: NexusOmegaAgent,
+        pusher: OmegaEventPusher,
+    ):
+        self.fs = fs
         self.ranker = ranker
-        self.agent  = agent
+        self.agent = agent
         self.pusher = pusher
 
     @staticmethod
@@ -1132,7 +1250,7 @@ class OmegaScreenExtension:
 
     def render_bot_ranking(self, top_n: int = 10) -> tuple:
         bots = self.ranker.rank_bots(top_n=top_n)
-        txt  = f"{self.LOGO}*🏆 RANKING BOTÓW — TOP {top_n}*\n\n"
+        txt = f"{self.LOGO}*🏆 RANKING BOTÓW — TOP {top_n}*\n\n"
         for b in bots:
             medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(b["rank"], f"*{b['rank']}.*")
             bar_width = max(0, min(10, int(b["score"] / 10)))
@@ -1148,12 +1266,12 @@ class OmegaScreenExtension:
         txt += f"_⏰ {self._ts()} — pisz `analiza [nazwa]` dla szczegółów_"
         kb = [
             [
-                InlineKeyboardButton("🔄 Odśwież",    callback_data="ext:ranking"),
-                InlineKeyboardButton("📁 Pliki",      callback_data="ext:files"),
+                InlineKeyboardButton("🔄 Odśwież", callback_data="ext:ranking"),
+                InlineKeyboardButton("📁 Pliki", callback_data="ext:files"),
             ],
             [
-                InlineKeyboardButton("💬 Agent AI",   callback_data="s:chat"),
-                InlineKeyboardButton("◀️ Menu",       callback_data="s:menu"),
+                InlineKeyboardButton("💬 Agent AI", callback_data="s:chat"),
+                InlineKeyboardButton("◀️ Menu", callback_data="s:menu"),
             ],
         ]
         return txt, kb
@@ -1166,7 +1284,7 @@ class OmegaScreenExtension:
         for f in files:
             by_type[f["type"]].append(f)
 
-        txt  = f"{self.LOGO}*📁 PLIKI SYSTEMU*\n\n"
+        txt = f"{self.LOGO}*📁 PLIKI SYSTEMU*\n\n"
         total_ok = sum(1 for f in files if f["exists"])
         txt += f"Dostępne: *{total_ok}/{len(files)}*\n\n"
 
@@ -1177,15 +1295,14 @@ class OmegaScreenExtension:
             for f in flist:
                 status = "🟢" if f["exists"] else "🔴"
                 txt += (
-                    f"  {status} `{f['file']}` "
-                    f"_{f['size_kb']}KB · {f['lines']:,}ln_\n"
+                    f"  {status} `{f['file']}` _{f['size_kb']}KB · {f['lines']:,}ln_\n"
                 )
             txt += "\n"
         txt += f"_⏰ {self._ts()}_"
         kb = [
             [
-                InlineKeyboardButton("🏆 Ranking",    callback_data="ext:ranking"),
-                InlineKeyboardButton("🔄 Odśwież",    callback_data="ext:files"),
+                InlineKeyboardButton("🏆 Ranking", callback_data="ext:ranking"),
+                InlineKeyboardButton("🔄 Odśwież", callback_data="ext:files"),
             ],
             [InlineKeyboardButton("◀️ Menu", callback_data="s:menu")],
         ]
@@ -1200,10 +1317,10 @@ class OmegaScreenExtension:
             txt += "_Omega nie jest podłączona._"
         else:
             try:
-                summary  = omega.analyzer.get_summary(hours=24)
+                summary = omega.analyzer.get_summary(hours=24)
                 recurring = omega.analyzer.get_recurring()[:5]
-                r        = omega.reward.status()
-                health   = omega.oracle.compute_system_health()
+                r = omega.reward.status()
+                health = omega.oracle.compute_system_health()
 
                 txt += (
                     f"*STATYSTYKI 24h*\n"
@@ -1232,7 +1349,7 @@ class OmegaScreenExtension:
         kb = [
             [
                 InlineKeyboardButton("🔄 Odśwież", callback_data="ext:heals"),
-                InlineKeyboardButton("🩺 Omega",   callback_data="s:omega"),
+                InlineKeyboardButton("🩺 Omega", callback_data="s:omega"),
             ],
             [InlineKeyboardButton("◀️ Menu", callback_data="s:menu")],
         ]
@@ -1259,12 +1376,12 @@ class OmegaScreenExtension:
             f"{'✅' if filters.strategy_changes else '❌'} Zmiany strategii\n\n"
             f"_⏰ {self._ts()}_"
         )
-        sub_btn = ("🔕 Wyłącz push" if is_sub else "🔔 Włącz push")
+        sub_btn = "🔕 Wyłącz push" if is_sub else "🔔 Włącz push"
         kb = [
             [InlineKeyboardButton(sub_btn, callback_data="ext:toggle_push")],
             [
-                InlineKeyboardButton("🏆 Ranking",   callback_data="ext:ranking"),
-                InlineKeyboardButton("📁 Pliki",     callback_data="ext:files"),
+                InlineKeyboardButton("🏆 Ranking", callback_data="ext:ranking"),
+                InlineKeyboardButton("📁 Pliki", callback_data="ext:files"),
             ],
             [InlineKeyboardButton("◀️ Menu", callback_data="s:menu")],
         ]
@@ -1274,6 +1391,7 @@ class OmegaScreenExtension:
 # ══════════════════════════════════════════════════════════════════════════════
 #  OMEGA TELEGRAM BRIDGE — GŁÓWNA KLASA INTEGRACJI
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 class OmegaTelegramBridge:
     """
@@ -1292,15 +1410,14 @@ class OmegaTelegramBridge:
         await bridge.start()
     """
 
-    def __init__(self, omega=None, agg=None,
-                 bot_token: Optional[str] = None):
+    def __init__(self, omega=None, agg=None, bot_token: Optional[str] = None):
         self.omega = omega
-        self.agg   = agg
-        self.fs    = FileSystemOps()
-        self.ranker= CodeQualityRanker(self.fs)
+        self.agg = agg
+        self.fs = FileSystemOps()
+        self.ranker = CodeQualityRanker(self.fs)
         self.agent = NexusOmegaAgent(self.fs, self.ranker, agg, omega)
-        self.pusher= OmegaEventPusher(omega, bot_token)
-        self.screen= OmegaScreenExtension(
+        self.pusher = OmegaEventPusher(omega, bot_token)
+        self.screen = OmegaScreenExtension(
             self.fs, self.ranker, self.agent, self.pusher
         )
         self._iface = None  # NexusTelegramInterface
@@ -1341,8 +1458,8 @@ class OmegaTelegramBridge:
             if query and query.data.startswith("ext:"):
                 await query.answer()
                 chat_id = query.message.chat_id
-                bot     = context.bot
-                action  = query.data[4:]
+                bot = context.bot
+                action = query.data[4:]
 
                 if action == "ranking":
                     txt, kb = bridge.screen.render_bot_ranking()
@@ -1359,7 +1476,13 @@ class OmegaTelegramBridge:
                     else:
                         bridge.pusher.subscribe(chat_id)
                         txt = "🔔 Push włączony! Będziesz otrzymywać powiadomienia."
-                    kb  = [[InlineKeyboardButton("◀️ Wróć", callback_data="ext:push_settings")]]
+                    kb = [
+                        [
+                            InlineKeyboardButton(
+                                "◀️ Wróć", callback_data="ext:push_settings"
+                            )
+                        ]
+                    ]
                 else:
                     txt, kb = "❓ Nieznana komenda ext:", []
 
@@ -1368,13 +1491,16 @@ class OmegaTelegramBridge:
                     await bot.edit_message_text(
                         chat_id=chat_id,
                         message_id=query.message.message_id,
-                        text=txt[:4090], reply_markup=markup,
+                        text=txt[:4090],
+                        reply_markup=markup,
                         parse_mode="Markdown",
                     )
                 except Exception:
                     await bot.send_message(
-                        chat_id=chat_id, text=txt[:4090],
-                        reply_markup=markup, parse_mode="Markdown",
+                        chat_id=chat_id,
+                        text=txt[:4090],
+                        reply_markup=markup,
+                        parse_mode="Markdown",
                     )
                 return
 
@@ -1400,7 +1526,9 @@ class OmegaTelegramBridge:
             ],
             [
                 InlineKeyboardButton("🩺 Historia heal", callback_data="ext:heals"),
-                InlineKeyboardButton("📲 Push notify",   callback_data="ext:push_settings"),
+                InlineKeyboardButton(
+                    "📲 Push notify", callback_data="ext:push_settings"
+                ),
             ],
         ]
 
@@ -1408,6 +1536,7 @@ class OmegaTelegramBridge:
 # ══════════════════════════════════════════════════════════════════════════════
 #  BRIDGED ASSISTANT  (wraps NexusAIAssistant z NexusOmegaAgent)
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 class _BridgedAssistant:
     """
