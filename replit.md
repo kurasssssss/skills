@@ -3,10 +3,11 @@
 ## Overview
 Autonomiczny system tradingowy kryptowalut z wieloma silnikami AI/ML.
 
-**Status:** ✓ Integracja zakończona — wszystkie moduły załadowują się poprawnie  
-**Architektura:** 1000 botów (500 Trading + 500 Arbitraż) na wszystkich dostępnych parach  
-**Trading pairs:** 20 symboli (BTC, ETH, SOL, BNB, etc.)  
-**Capital:** $1000 (konfigurowalne przez `CAPITAL_USD` env var)
+**Status:** ✓ ATE v2.1 zintegrowany — działa bez API keys, pierwsze sygnały ~60-90s  
+**Silnik:** ATE v2.1 — 8 równoległych pętli, 7-warstwowy engine sygnałów  
+**Trading pairs:** 18 symboli (BTC, ETH, SOL…) + auto-discovery  
+**Giełdy:** 8 publicznych (Binance, Bybit, OKX, Gate, MEXC, Bitget, Phemex, BitMEX)  
+**Capital:** $10,000 wirtualnych (DRY RUN) — konfig w `Cfg.virtual_capital`
 
 ## Uruchamianie
 

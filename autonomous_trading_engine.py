@@ -1,90 +1,37 @@
+#!/usr/bin/env python3
 """
-╔══════════════════════════════════════════════════════════════════════════════════════╗
-║                                                                                      ║
-║   █████╗ ██╗   ██╗████████╗ ██████╗ ███╗   ██╗ ██████╗ ███╗   ███╗ ██████╗ ██╗   ║
-║  ██╔══██╗██║   ██║╚══██╔══╝██╔═══██╗████╗  ██║██╔═══██╗████╗ ████║██╔═══██╗██║   ║
-║  ███████║██║   ██║   ██║   ██║   ██║██╔██╗ ██║██║   ██║██╔████╔██║██║   ██║██║   ║
-║  ██╔══██║██║   ██║   ██║   ██║   ██║██║╚██╗██║██║   ██║██║╚██╔╝██║██║   ██║██║   ║
-║  ██║  ██║╚██████╔╝   ██║   ╚██████╔╝██║ ╚████║╚██████╔╝██║ ╚═╝ ██║╚██████╔╝███████╗║
-║  ╚═╝  ╚═╝ ╚═════╝    ╚═╝    ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚══════╝║
-║                                                                                      ║
-║  ████████╗██████╗  █████╗ ██████╗ ██╗███╗   ██╗ ██████╗     ███████╗███╗   ██╗ ██████╗ ██╗███╗   ██╗███████╗ ║
-║  ╚══██╔══╝██╔══██╗██╔══██╗██╔══██╗██║████╗  ██║██╔════╝     ██╔════╝████╗  ██║██╔════╝ ██║████╗  ██║██╔════╝ ║
-║     ██║   ██████╔╝███████║██║  ██║██║██╔██╗ ██║██║  ███╗    █████╗  ██╔██╗ ██║██║  ███╗██║██╔██╗ ██║█████╗   ║
-║     ██║   ██╔══██╗██╔══██║██║  ██║██║██║╚██╗██║██║   ██║    ██╔══╝  ██║╚██╗██║██║   ██║██║██║╚██╗██║██╔══╝   ║
-║     ██║   ██║  ██║██║  ██║██████╔╝██║██║ ╚████║╚██████╔╝    ███████╗██║ ╚████║╚██████╔╝██║██║ ╚████║███████╗  ║
-║     ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚═╝╚═╝  ╚═══╝ ╚═════╝     ╚══════╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝╚═╝  ╚═══╝╚══════╝  ║
-║                                                                                      ║
-║  NEXUS PRIME — AUTONOMOUS TRADING ENGINE  v1.0                                       ║
-║                                                                                      ║
-║  "Nie śpi. Nie czeka. Nie odpuszcza. Każdy tick to okazja."                         ║
-║                                                                                      ║
-║  Architektura 8 równoległych pętli:                                                  ║
-║  ① LiveDataBus      — agreguje ticki ze WSZYSTKICH giełd jednocześnie               ║
-║  ② TickProcessor    — buduje feature vector z każdego tiku (7 warstw)               ║
-║  ③ SignalEngine     — ensemble 7-warstwowy z confidence gate ≥0.87                 ║
-║  ④ RiskGate         — portfolio guard, circuit breakers, korelacja                  ║
-║  ⑤ TradeExecutor    — market orders, SL/TP, retry logic                            ║
-║  ⑥ PositionMonitor  — trailing stop, forced exit, PnL tracking                     ║
-║  ⑦ HealthGuard      — self-healing, reconnect, error recovery                      ║
-║  ⑧ TelemetryServer  — live metrics, REST API status, konsola                       ║
-║                                                                                      ║
-║  Giełdy: Binance · Bybit · OKX · Kraken · BitMEX · Gate · MEXC · Bitget · Phemex   ║
-║  Symbole: dynamicznie odkrywane i rankowane wg zmienności/wolumenu                 ║
-║  Tryby: DRY_RUN (domyślnie) | LIVE (po ręcznej zmianie flagi)                      ║
-║                                                                                      ║
-╚══════════════════════════════════════════════════════════════════════════════════════╝
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║  NEXUS PRIME — AUTONOMOUS TRADING ENGINE  v2.1  (NO-KEY FIX)                   ║
+║                                                                                  ║
+║  ZMIANY v2.1:                                                                   ║
+║  ✅ Działa BEZ kluczy API (tylko publiczne endpointy)                           ║
+║  ✅ OHLCV pobierane NATYCHMIAST przy starcie (nie po 5 minutach)               ║
+║  ✅ Signal scan co 3 minuty (było co 15 minut)                                 ║
+║  ✅ Pierwsze sygnały po ~60-90 sekundach od startu                             ║
+║  ✅ Diagnostyka — widać dlaczego sygnał przeszedł/nie przeszedł               ║
+║  ✅ Pasek postępu OHLCV w konsoli                                              ║
+║  ✅ Klucze API dodawane później bez restartu                                   ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
 """
-
 from __future__ import annotations
 
-# ── stdlib ────────────────────────────────────────────────────────────────────
-import asyncio
-import collections
-import contextlib
-import hashlib
-import json
-import logging
-import math
-import os
-import random
-import signal
-import sqlite3
-import sys
-import time
-import traceback
-import uuid
+import asyncio, contextlib, json, logging, math, os, signal
+import sqlite3, sys, time, traceback, uuid
 from collections import defaultdict, deque
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from enum import Enum, auto
+from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-# ── third-party ───────────────────────────────────────────────────────────────
 import numpy as np
-
 try:
     import ccxt.async_support as ccxt_async
     import ccxt
 except ImportError:
-    raise ImportError("pip install ccxt")
+    print("BŁĄD: pip install ccxt numpy"); sys.exit(1)
 
-# ── opcjonalne ─────────────────────────────────────────────────────────────────
-def _try(n):
-    try: return __import__(n)
-    except ImportError: return None
-
-aiohttp_mod  = _try("aiohttp")
-fastapi_mod  = _try("fastapi")
-uvicorn_mod  = _try("uvicorn")
-rich_mod     = _try("rich")
-
-# ══════════════════════════════════════════════════════════════════════════════
-#  LOGGER
-# ══════════════════════════════════════════════════════════════════════════════
-
-for _d in ["logs", "ate_state", "ate_state/trades"]:
+for _d in ["logs","ate_state","rl_models"]:
     Path(_d).mkdir(parents=True, exist_ok=True)
 
 logging.basicConfig(
@@ -96,2184 +43,1000 @@ logging.basicConfig(
         logging.FileHandler(f"logs/ate_{int(time.time())}.log", encoding="utf-8"),
     ],
 )
-log = logging.getLogger("ATE·CORE")
+log = logging.getLogger("ATE")
 UTC = timezone.utc
 
+# ──────────────────────────────────────────────────────────────────────────────
+#  GIEŁDY PUBLICZNE (zero API key)
+# ──────────────────────────────────────────────────────────────────────────────
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  KONFIGURACJA  — JEDYNE MIEJSCE GDZIE ZMIENIASZ PARAMETRY
-# ══════════════════════════════════════════════════════════════════════════════
+PUB_EX = {
+    "binanceusdm": {"options": {"defaultType":"future"},  "prio":1, "ms":50},
+    "bybit":       {"options": {"defaultType":"linear"},  "prio":1, "ms":60},
+    "okx":         {"options": {"defaultType":"swap"},    "prio":1, "ms":100},
+    "gate":        {"options": {"defaultType":"future"},  "prio":2, "ms":150},
+    "mexc":        {"options": {"defaultType":"swap"},    "prio":2, "ms":150},
+    "bitget":      {"options": {"defaultType":"swap"},    "prio":2, "ms":200},
+    "phemex":      {"options": {"defaultType":"swap"},    "prio":2, "ms":200},
+    "bitmex":      {"options": {},                        "prio":2, "ms":200},
+}
+
+WATCHLIST = [
+    "BTC/USDT:USDT","ETH/USDT:USDT","SOL/USDT:USDT","BNB/USDT:USDT",
+    "AVAX/USDT:USDT","LINK/USDT:USDT","ARB/USDT:USDT","OP/USDT:USDT",
+    "DOGE/USDT:USDT","SUI/USDT:USDT","INJ/USDT:USDT","NEAR/USDT:USDT",
+    "APT/USDT:USDT","WIF/USDT:USDT","PEPE/USDT:USDT","DOT/USDT:USDT",
+    "ATOM/USDT:USDT","TIA/USDT:USDT",
+]
+
+# ──────────────────────────────────────────────────────────────────────────────
+#  KONFIGURACJA
+# ──────────────────────────────────────────────────────────────────────────────
 
 @dataclass
-class ATEConfig:
-    """Autonomous Trading Engine — pełna konfiguracja."""
+class Cfg:
+    dry_run:          bool  = True
+    virtual_capital:  float = 10_000.0
+    enabled_ex:       List[str] = field(default_factory=lambda: list(PUB_EX.keys()))
+    watchlist:        List[str] = field(default_factory=lambda: list(WATCHLIST))
+    auto_discover:    bool  = True
+    max_symbols:      int   = 35
 
-    # ── Tryb ─────────────────────────────────────────────────────────────────
-    dry_run: bool = True          # ← ZMIEŃ NA False dopiero po pełnej walidacji
+    tf_primary:   str   = "4h"
+    tf_confirm:   str   = "1d"
+    tf_entry:     str   = "1h"
+    ohlcv_limit:  int   = 250
 
-    # ── Giełdy z kluczami API (wymienione → aktywne) ─────────────────────────
-    exchange_credentials: Dict[str, Dict] = field(default_factory=lambda: {
-        "binanceusdm": {
-            "api_key":  os.getenv("BINANCE_KEY", ""),
-            "secret":   os.getenv("BINANCE_SECRET", ""),
-            "options":  {"defaultType": "future"},
-        },
-        "bybit": {
-            "api_key":  os.getenv("BYBIT_KEY", ""),
-            "secret":   os.getenv("BYBIT_SECRET", ""),
-            "options":  {"defaultType": "linear"},
-        },
-        "okx": {
-            "api_key":  os.getenv("OKX_KEY", ""),
-            "secret":   os.getenv("OKX_SECRET", ""),
-            "password": os.getenv("OKX_PASS", ""),
-            "options":  {"defaultType": "swap"},
-        },
-        "kraken": {
-            "api_key":  os.getenv("KRAKEN_KEY", ""),
-            "secret":   os.getenv("KRAKEN_SECRET", ""),
-        },
-        "gate": {
-            "api_key":  os.getenv("GATE_KEY", ""),
-            "secret":   os.getenv("GATE_SECRET", ""),
-            "options":  {"defaultType": "future"},
-        },
-        "mexc": {
-            "api_key":  os.getenv("MEXC_KEY", ""),
-            "secret":   os.getenv("MEXC_SECRET", ""),
-            "options":  {"defaultType": "swap"},
-        },
-        "bitget": {
-            "api_key":  os.getenv("BITGET_KEY", ""),
-            "secret":   os.getenv("BITGET_SECRET", ""),
-            "options":  {"defaultType": "swap"},
-        },
-    })
+    confidence:   float = 0.82   # nieco niżej dla pierwszych sygnałów
+    conf_max:     float = 0.97
+    min_layers:   int   = 4      # min 4/7 warstw
 
-    # ── Giełdy TYLKO do pobierania danych (bez klucza) ────────────────────────
-    data_only_exchanges: List[str] = field(default_factory=lambda: [
-        "binanceusdm", "bybit", "okx", "gate", "mexc",
-        "phemex", "bitget", "bitmex",
-    ])
+    leverage:     int   = 10
+    cap_min:      float = 0.05
+    cap_max:      float = 0.20
+    max_pos:      int   = 8
+    max_per_ex:   int   = 2
 
-    # ── Watchlist — symbole do handlu ─────────────────────────────────────────
-    # Puste = auto-discovery (top wg volume/volatility)
-    watchlist: List[str] = field(default_factory=lambda: [
-        "BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT",
-        "BNB/USDT:USDT", "AVAX/USDT:USDT", "LINK/USDT:USDT",
-        "ARB/USDT:USDT", "OP/USDT:USDT",  "DOGE/USDT:USDT",
-        "SUI/USDT:USDT", "INJ/USDT:USDT",  "TIA/USDT:USDT",
-        "WIF/USDT:USDT", "PEPE/USDT:USDT", "NEAR/USDT:USDT",
-        "APT/USDT:USDT", "ATOM/USDT:USDT", "DOT/USDT:USDT",
-    ])
-    auto_discover_pairs: bool = True      # dynamicznie dodaje nowe pary
-    max_watched_symbols: int  = 40        # maksymalna liczba obserwowanych
+    sl_atr:       float = 1.8
+    tp_rr:        float = 2.8
+    trail_act:    float = 1.5
+    trail_atr:    float = 1.2
+    daily_loss:   float = 0.04
+    max_dd:       float = 0.12
 
-    # ── Sygnały ───────────────────────────────────────────────────────────────
-    confidence_threshold: float = 0.87    # min confidence do wejścia
-    confidence_max:       float = 0.97    # powyżej → max pozycja
-    min_layers_agree:     int   = 5       # min z 7 warstw musi się zgadzać
+    # ── Interwały (skrócone vs poprzednia wersja) ─────────────────────────────
+    tick_iv:    float = 12.0
+    signal_iv:  float = 180.0   # co 3 minuty (było 15min)
+    monitor_iv: float = 20.0
+    ohlcv_iv:   float = 240.0   # co 4 minuty
+    health_iv:  float = 60.0
+    console_iv: float = 25.0
 
-    # ── Timeframes ────────────────────────────────────────────────────────────
-    tf_primary:      str = "4h"           # główna analiza
-    tf_confirmation: str = "1d"           # potwierdzenie trendu
-    tf_entry:        str = "1h"           # timing wejścia
-    tf_scalp:        str = "5m"           # micro-scalp (opcjonalnie)
-    ohlcv_limit:     int = 300            # liczba świec
-
-    # ── Pozycje i kapitał ─────────────────────────────────────────────────────
-    leverage:                 int   = 10
-    capital_min_pct:          float = 0.10   # min 10% kapitału / trade
-    capital_max_pct:          float = 0.25   # max 25% kapitału / trade
-    max_positions:            int   = 8      # globalne max
-    max_positions_per_ex:     int   = 2      # per giełda
-    max_positions_per_symbol: int   = 1      # duplikaty zabronione
-
-    # ── Risk ──────────────────────────────────────────────────────────────────
-    sl_atr_mult:          float = 1.8    # SL = entry ± ATR × mult
-    tp_rr:                float = 2.8    # TP = SL_dist × RR
-    trailing_activation:  float = 1.5   # trailing po zysku RR×1.5
-    trailing_atr_mult:    float = 1.2   # trailing = peak ± ATR × mult
-    max_daily_loss_pct:   float = 0.04  # 4% dziennej straty → stop
-    max_drawdown_pct:     float = 0.12  # 12% drawdown → circuit breaker
-
-    # ── Korelacja — nie trzymamy zbyt podobnych pozycji ───────────────────────
-    correlation_groups: List[Set[str]] = field(default_factory=lambda: [
-        {"BTC/USDT:USDT", "ETH/USDT:USDT"},
-        {"SOL/USDT:USDT", "AVAX/USDT:USDT"},
-        {"ARB/USDT:USDT", "OP/USDT:USDT"},
-        {"WIF/USDT:USDT", "PEPE/USDT:USDT", "DOGE/USDT:USDT"},
-    ])
-    max_per_corr_group: int = 1
-
-    # ── Pętle — interwały ─────────────────────────────────────────────────────
-    tick_poll_interval:   float = 12.0   # s — jak często skanujemy giełdy
-    signal_scan_interval: float = 900.0  # s — pełny scan sygnałów (15min)
-    monitor_interval:     float = 30.0   # s — monitoring pozycji
-    ohlcv_refresh:        float = 300.0  # s — odświeżanie świec
-    discovery_interval:   float = 3600.0 # s — odkrywanie nowych par (1h)
-    health_check_interval:float = 60.0   # s — health check giełd
-
-    # ── Execution ─────────────────────────────────────────────────────────────
-    order_retry_attempts: int   = 3
-    order_retry_delay:    float = 1.5    # s między próbami
-    slippage_tolerance:   float = 0.002  # 0.2% max akceptowany poślizg
-
-    # ── Self-healing ──────────────────────────────────────────────────────────
-    max_consecutive_errors: int   = 5    # po ilu błędach → pause exchange
-    error_backoff_base:     float = 2.0  # exponential backoff base
-    reconnect_interval:     float = 30.0
-
-    # ── Telemetria ────────────────────────────────────────────────────────────
-    api_port:         int  = 8765
-    console_interval: float = 30.0
-    db_path:          str  = "ate_state/ate.db"
+    retries:    int   = 3
+    slip_max:   float = 0.003
+    api_port:   int   = 8765
+    db_path:    str   = "ate_state/ate.db"
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  TYPY I ENUMERACJE
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  TYPY
+# ──────────────────────────────────────────────────────────────────────────────
 
-class Direction(Enum):
-    LONG  = "long"
-    SHORT = "short"
-    FLAT  = "flat"
+class D(Enum):
+    LONG="long"; SHORT="short"; FLAT="flat"
 
-class PositionState(Enum):
-    PENDING  = "pending"
-    OPEN     = "open"
-    TRAILING = "trailing"
-    CLOSING  = "closing"
-    CLOSED   = "closed"
-    ERROR    = "error"
+class PS(Enum):
+    OPEN="open"; TRAILING="trailing"; CLOSED="closed"
 
-class ExchangeStatus(Enum):
-    HEALTHY   = "healthy"
-    DEGRADED  = "degraded"   # errors ale działa
-    PAUSED    = "paused"     # zbyt wiele błędów
-    OFFLINE   = "offline"    # całkowicie niedostępna
-
-class SignalStrength(Enum):
-    STRONG = "strong"    # ≥ 0.93
-    NORMAL = "normal"    # 0.87–0.93
-    WEAK   = "weak"      # < 0.87 (odrzucony)
-
+class ES(Enum):
+    OK="ok"; DEGRADED="degraded"; OFFLINE="offline"
 
 @dataclass
 class Candle:
-    ts: int
-    open: float; high: float; low: float; close: float; volume: float
+    ts:int; o:float; h:float; l:float; c:float; v:float
 
 @dataclass
-class LayerScore:
-    name:      str
-    score:     float     # 0=bearish … 1=bullish
-    weight:    float
-    direction: Direction
-    meta:      Dict = field(default_factory=dict)
+class Lr:       # LayerResult
+    name:str; score:float; w:float; dir:D; meta:Dict=field(default_factory=dict)
 
 @dataclass
-class TradeSignal:
-    id:          str = field(default_factory=lambda: uuid.uuid4().hex[:12])
-    exchange:    str = ""
-    symbol:      str = ""
-    direction:   Direction = Direction.FLAT
-    confidence:  float = 0.0
-    strength:    SignalStrength = SignalStrength.WEAK
-    entry_price: float = 0.0
-    sl_price:    float = 0.0
-    tp_price:    float = 0.0
-    atr:         float = 0.0
-    capital_pct: float = 0.0
-    layers:      List[LayerScore] = field(default_factory=list)
-    ts:          int = field(default_factory=lambda: int(time.time() * 1000))
+class Sig:
+    id:   str   = field(default_factory=lambda: uuid.uuid4().hex[:10])
+    ex:   str   = ""
+    sym:  str   = ""
+    dir:  D     = D.FLAT
+    conf: float = 0.0
+    entry:float = 0.0
+    sl:   float = 0.0
+    tp:   float = 0.0
+    atr:  float = 0.0
+    pct:  float = 0.0
+    layers:List[Lr] = field(default_factory=list)
+    ts:   int   = field(default_factory=lambda: int(time.time()*1000))
+    why:  str   = ""   # reject reason
 
 @dataclass
-class Position:
-    id:             str = field(default_factory=lambda: uuid.uuid4().hex[:14])
-    exchange:       str = ""
-    symbol:         str = ""
-    direction:      Direction = Direction.LONG
-    entry_price:    float = 0.0
-    sl_price:       float = 0.0
-    tp_price:       float = 0.0
-    trailing_stop:  Optional[float] = None
-    size:           float = 0.0         # kontrakty
-    notional:       float = 0.0         # USD wartość
-    capital_used:   float = 0.0         # USD zaalokowane
-    leverage:       int   = 10
-    state:          PositionState = PositionState.OPEN
-    peak_price:     float = 0.0
-    valley_price:   float = float("inf")
-    unrealized_pnl: float = 0.0
-    realized_pnl:   float = 0.0
-    open_time:      int   = field(default_factory=lambda: int(time.time()*1000))
-    close_time:     Optional[int]   = None
-    close_price:    Optional[float] = None
-    close_reason:   str             = ""
-    signal_id:      str             = ""
-    confidence:     float           = 0.0
-    order_id:       str             = ""
+class Pos:
+    id:   str   = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    ex:   str   = ""
+    sym:  str   = ""
+    dir:  D     = D.LONG
+    entry:float = 0.0
+    sl:   float = 0.0
+    tp:   float = 0.0
+    trail:Optional[float] = None
+    size: float = 0.0
+    alloc:float = 0.0
+    lev:  int   = 10
+    state:PS    = PS.OPEN
+    peak: float = 0.0
+    val:  float = float("inf")
+    upnl: float = 0.0
+    rpnl: float = 0.0
+    ots:  int   = field(default_factory=lambda: int(time.time()*1000))
+    cts:  Optional[int]   = None
+    cp:   Optional[float] = None
+    why:  str   = ""
 
 @dataclass
-class ExchangeHealth:
-    exchange_id:     str
-    status:          ExchangeStatus = ExchangeStatus.HEALTHY
-    consecutive_err: int   = 0
-    total_errors:    int   = 0
-    last_success_ts: float = 0.0
-    last_error_ts:   float = 0.0
-    last_error_msg:  str   = ""
-    latency_ms:      float = 0.0
-    backoff_until:   float = 0.0      # epoch s — czekaj do tego czasu
+class ExH:
+    id:str; st:ES=ES.OK; errs:int=0; ok_ts:float=0
+    bf:float=0; lat:float=0; nm:int=0
 
 @dataclass
-class EngineMetrics:
-    """Live metryki całego systemu."""
-    start_time:      float = field(default_factory=time.time)
-    total_signals:   int   = 0
-    signals_passed:  int   = 0
-    signals_blocked: int   = 0
-    trades_opened:   int   = 0
-    trades_closed:   int   = 0
-    trades_sl:       int   = 0
-    trades_tp:       int   = 0
-    trades_trail:    int   = 0
-    trades_forced:   int   = 0
-    total_pnl:       float = 0.0
-    daily_pnl:       float = 0.0
-    peak_capital:    float = 0.0
-    ticks_processed: int   = 0
-    errors_total:    int   = 0
-    uptime_pct:      float = 100.0
+class M:   # Metrics
+    start:   float = field(default_factory=time.time)
+    ticks:   int=0; scans:int=0; sigs:int=0; pass_:int=0; block:int=0
+    opens:   int=0; closes:int=0; tp:int=0; sl:int=0; trail:int=0
+    pnl:     float=0.0; dpnl:float=0.0; errors:int=0
+    ohlcv_r: int=0   # ile symboli ma OHLCV
+    last_sig_ts: float=0.0; last_sig_sym:str=""
+    next_scan:   float=0.0
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  WSKAŹNIKI TECHNICZNE — czyste numpy
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  WSKAŹNIKI TA
+# ──────────────────────────────────────────────────────────────────────────────
 
 class TA:
-    """Wszystkie wskaźniki zaimplementowane na czystym numpy."""
-
     @staticmethod
-    def ema(a: np.ndarray, p: int) -> np.ndarray:
-        out = np.full_like(a, np.nan, dtype=float)
-        if len(a) < p: return out
-        k = 2.0 / (p + 1)
-        out[p-1] = a[:p].mean()
-        for i in range(p, len(a)):
-            out[i] = a[i] * k + out[i-1] * (1-k)
+    def ema(a,p):
+        a=np.asarray(a,float); out=np.full(len(a),np.nan)
+        if len(a)<p: return out
+        k=2/(p+1); out[p-1]=a[:p].mean()
+        for i in range(p,len(a)): out[i]=a[i]*k+out[i-1]*(1-k)
         return out
-
     @staticmethod
-    def sma(a: np.ndarray, p: int) -> np.ndarray:
-        out = np.full_like(a, np.nan, dtype=float)
-        for i in range(p-1, len(a)):
-            out[i] = a[i-p+1:i+1].mean()
+    def sma(a,p):
+        a=np.asarray(a,float); out=np.full(len(a),np.nan)
+        for i in range(p-1,len(a)): out[i]=a[i-p+1:i+1].mean()
         return out
-
     @staticmethod
-    def atr(h: np.ndarray, l: np.ndarray, c: np.ndarray, p: int = 14) -> np.ndarray:
-        tr = np.zeros(len(h))
-        tr[0] = h[0] - l[0]
-        for i in range(1, len(h)):
-            tr[i] = max(h[i]-l[i], abs(h[i]-c[i-1]), abs(l[i]-c[i-1]))
-        return TA.ema(tr, p)
-
+    def atr(h,l,c,p=14):
+        h,l,c=np.asarray(h,float),np.asarray(l,float),np.asarray(c,float)
+        tr=np.zeros(len(h)); tr[0]=h[0]-l[0]
+        for i in range(1,len(h)):
+            tr[i]=max(h[i]-l[i],abs(h[i]-c[i-1]),abs(l[i]-c[i-1]))
+        return TA.ema(tr,p)
     @staticmethod
-    def rsi(c: np.ndarray, p: int = 14) -> np.ndarray:
-        d = np.diff(c)
-        g = np.where(d>0, d, 0.0)
-        ls = np.where(d<0, -d, 0.0)
-        ag = TA.ema(g, p); al = TA.ema(ls, p)
-        rs = np.where(al==0, np.inf, ag/(al+1e-10))
-        return np.concatenate([[np.nan], 100 - 100/(1+rs)])
-
+    def rsi(c,p=14):
+        c=np.asarray(c,float); d=np.diff(c)
+        g=np.where(d>0,d,0.); ls=np.where(d<0,-d,0.)
+        ag=TA.ema(g,p); al=TA.ema(ls,p)
+        rs=np.where(al==0,np.inf,ag/(al+1e-10))
+        return np.concatenate([[np.nan],100-100/(1+rs)])
     @staticmethod
-    def macd(c: np.ndarray, fast=12, slow=26, sig=9):
-        ml = TA.ema(c,fast) - TA.ema(c,slow)
-        sl = TA.ema(ml, sig)
-        return ml, sl, ml - sl
-
+    def macd(c,f=12,s=26,sig=9):
+        c=np.asarray(c,float); ml=TA.ema(c,f)-TA.ema(c,s)
+        sl=TA.ema(ml,sig); return ml,sl,ml-sl
     @staticmethod
-    def stoch_rsi(c: np.ndarray, rp=14, sp=14, sk=3, sd=3):
-        rv = TA.rsi(c, rp)
-        k = np.full_like(rv, np.nan)
-        for i in range(sp-1, len(rv)):
-            w = rv[i-sp+1:i+1]
-            lo, hi = np.nanmin(w), np.nanmax(w)
-            k[i] = (rv[i]-lo)/(hi-lo+1e-10)*100
-        ks = TA.sma(np.nan_to_num(k), sk)
-        return ks, TA.sma(ks, sd)
-
+    def stochrsi(c,rp=14,sp=14,sk=3):
+        rv=TA.rsi(c,rp); k=np.full_like(rv,np.nan)
+        for i in range(sp-1,len(rv)):
+            w=rv[i-sp+1:i+1]; lo,hi=np.nanmin(w),np.nanmax(w)
+            k[i]=(rv[i]-lo)/(hi-lo+1e-10)*100
+        return TA.sma(np.nan_to_num(k),sk)
     @staticmethod
-    def bb(c: np.ndarray, p=20, m=2.0):
-        mid = TA.sma(c, p)
-        std = np.full_like(c, np.nan)
-        for i in range(p-1, len(c)):
-            std[i] = c[i-p+1:i+1].std()
-        return mid + m*std, mid, mid - m*std
-
+    def bb(c,p=20,m=2.0):
+        c=np.asarray(c,float); mid=TA.sma(c,p); std=np.full_like(c,np.nan)
+        for i in range(p-1,len(c)): std[i]=c[i-p+1:i+1].std()
+        return mid+m*std,mid,mid-m*std
     @staticmethod
-    def keltner(h, l, c, p=20, m=1.5):
-        mid = TA.ema(c, p); a = TA.atr(h, l, c, p)
-        return mid + m*a, mid, mid - m*a
-
+    def kelt(h,l,c,p=20,m=1.5):
+        mid=TA.ema(np.asarray(c,float),p); a=TA.atr(h,l,c,p)
+        return mid+m*a,mid,mid-m*a
     @staticmethod
-    def adx(h, l, c, p=14):
-        n = len(h)
-        dmp = np.zeros(n); dmm = np.zeros(n); tr = np.zeros(n)
-        for i in range(1, n):
-            hd = h[i]-h[i-1]; ld = l[i-1]-l[i]
-            dmp[i] = hd if hd>ld and hd>0 else 0
-            dmm[i] = ld if ld>hd and ld>0 else 0
-            tr[i]  = max(h[i]-l[i], abs(h[i]-c[i-1]), abs(l[i]-c[i-1]))
-        a14 = TA.ema(tr, p)
-        di_p = 100*TA.ema(dmp, p)/(a14+1e-10)
-        di_m = 100*TA.ema(dmm, p)/(a14+1e-10)
-        dx   = 100*np.abs(di_p-di_m)/(di_p+di_m+1e-10)
-        return TA.ema(dx, p), di_p, di_m
-
+    def adx(h,l,c,p=14):
+        h,l,c=np.asarray(h,float),np.asarray(l,float),np.asarray(c,float)
+        n=len(h); dmp=np.zeros(n); dmm=np.zeros(n); tr=np.zeros(n)
+        for i in range(1,n):
+            hd=h[i]-h[i-1]; ld=l[i-1]-l[i]
+            dmp[i]=hd if hd>ld and hd>0 else 0
+            dmm[i]=ld if ld>hd and ld>0 else 0
+            tr[i]=max(h[i]-l[i],abs(h[i]-c[i-1]),abs(l[i]-c[i-1]))
+        a=TA.atr(h,l,c,p)
+        dp=100*TA.ema(dmp,p)/(a+1e-10); dm=100*TA.ema(dmm,p)/(a+1e-10)
+        return TA.ema(100*np.abs(dp-dm)/(dp+dm+1e-10),p),dp,dm
     @staticmethod
-    def obv(c, v):
-        out = np.zeros(len(c))
-        for i in range(1, len(c)):
-            out[i] = out[i-1] + (v[i] if c[i]>c[i-1] else -v[i] if c[i]<c[i-1] else 0)
+    def obv(c,v):
+        c,v=np.asarray(c,float),np.asarray(v,float); out=np.zeros(len(c))
+        for i in range(1,len(c)):
+            out[i]=out[i-1]+(v[i] if c[i]>c[i-1] else -v[i] if c[i]<c[i-1] else 0)
         return out
-
     @staticmethod
-    def williams_r(h, l, c, p=14):
-        out = np.full_like(c, np.nan)
-        for i in range(p-1, len(c)):
-            hh = h[i-p+1:i+1].max(); ll = l[i-p+1:i+1].min()
-            out[i] = -100*(hh-c[i])/(hh-ll+1e-10)
+    def wr(h,l,c,p=14):
+        h,l,c=np.asarray(h,float),np.asarray(l,float),np.asarray(c,float)
+        out=np.full_like(c,np.nan)
+        for i in range(p-1,len(c)):
+            hh=h[i-p+1:i+1].max(); ll=l[i-p+1:i+1].min()
+            out[i]=-100*(hh-c[i])/(hh-ll+1e-10)
         return out
-
     @staticmethod
-    def vwap_dev(h, l, c, v, p=20):
-        tp = (h+l+c)/3; out = np.full_like(c, np.nan)
-        for i in range(p-1, len(c)):
-            tw = tp[i-p+1:i+1]; vw = v[i-p+1:i+1]
-            vwap = (tw*vw).sum()/(vw.sum()+1e-10)
-            out[i] = (c[i]-vwap)/(vwap+1e-10)*100
-        return out
-
-    @staticmethod
-    def ichimoku(h, l, t=9, k=26, sb=52):
-        def mid(a_h, a_l, n):
-            o = np.full(len(a_h), np.nan)
-            for i in range(n-1, len(a_h)):
-                o[i] = (a_h[i-n+1:i+1].max() + a_l[i-n+1:i+1].min())/2
-            return o
-        tk = mid(h,l,t); kj = mid(h,l,k)
-        return {"tenkan": tk, "kijun": kj,
-                "senkou_a": (tk+kj)/2, "senkou_b": mid(h,l,sb)}
-
-    @staticmethod
-    def swing_struct(h, l, lb=5):
-        def ph(a):
-            return [(i,a[i]) for i in range(lb, len(a)-lb)
-                    if a[i]==a[i-lb:i+lb+1].max()]
-        def pl(a):
-            return [(i,a[i]) for i in range(lb, len(a)-lb)
-                    if a[i]==a[i-lb:i+lb+1].min()]
-        phs = ph(h); pls = pl(l)
-        hh = len(phs)>=2 and phs[-1][1]>phs[-2][1]
-        hl = len(pls)>=2 and pls[-1][1]>pls[-2][1]
-        lh = len(phs)>=2 and phs[-1][1]<phs[-2][1]
-        ll = len(pls)>=2 and pls[-1][1]<pls[-2][1]
-        bos_up = bool(phs and h[-1]>phs[-1][1])
-        bos_dn = bool(pls and l[-1]<pls[-1][1])
-        return {"hh_hl": hh and hl, "lh_ll": lh and ll,
-                "bos_up": bos_up, "bos_dn": bos_dn}
+    def swing(h,l,lb=5):
+        if len(h)<lb*3: return False,False
+        def ph(a): return [a[i] for i in range(lb,len(a)-lb) if a[i]==max(a[i-lb:i+lb+1])]
+        def pl(a): return [a[i] for i in range(lb,len(a)-lb) if a[i]==min(a[i-lb:i+lb+1])]
+        phs=ph(np.asarray(h,float)); pls=pl(np.asarray(l,float))
+        bull=(len(phs)>=2 and phs[-1]>phs[-2]) and (len(pls)>=2 and pls[-1]>pls[-2])
+        bear=(len(phs)>=2 and phs[-1]<phs[-2]) and (len(pls)>=2 and pls[-1]<pls[-2])
+        return bull,bear
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  7-WARSTWOWY ENSEMBLE SIGNAL ENGINE
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  7-WARSTWOWY ENGINE SYGNAŁÓW
+# ──────────────────────────────────────────────────────────────────────────────
 
-class EnsembleEngine:
-    """
-    Kompletny 7-warstwowy engine sygnałowy.
-    Każda warstwa zwraca score 0.0 (silnie bearish) → 1.0 (silnie bullish).
-    Wynik końcowy = średnia ważona wszystkich warstw.
-    Gate: confidence ≥ threshold AND ≥5 warstw zgodnych.
-    """
+def _arr(candles,a): return np.array([getattr(c,a) for c in candles],float)
 
-    @staticmethod
-    def _candles_to_arrays(candles: List[Candle]):
-        c = np.array([x.close  for x in candles], dtype=float)
-        h = np.array([x.high   for x in candles], dtype=float)
-        l = np.array([x.low    for x in candles], dtype=float)
-        v = np.array([x.volume for x in candles], dtype=float)
-        return c, h, l, v
+def _layer(name,parts,w,meta=None):
+    s=float(np.mean(parts)) if parts else 0.5
+    d=D.LONG if s>0.55 else D.SHORT if s<0.45 else D.FLAT
+    return Lr(name,s,w,d,meta or {})
 
-    # ── Warstwa 1: Trend ──────────────────────────────────────────────────────
-    @staticmethod
-    def layer_trend(candles: List[Candle]) -> LayerScore:
-        c,h,l,_ = EnsembleEngine._candles_to_arrays(candles)
-        parts = []; meta = {}
+def eval_tf(candles):
+    if len(candles)<50: return 0.5,[]
+    c=_arr(candles,"c"); h=_arr(candles,"h")
+    l=_arr(candles,"l"); v=_arr(candles,"v")
+    layers=[]; p=[]
 
-        e20  = TA.ema(c,20);  e50 = TA.ema(c,50);  e200 = TA.ema(c,200)
-        adx, di_p, di_m = TA.adx(h,l,c)
-        ichi = TA.ichimoku(h,l)
-
+    # 1. TREND ────────────────────────────────────────────────────────────────
+    try:
+        e20=TA.ema(c,20); e50=TA.ema(c,50); e200=TA.ema(c,200)
+        adx_v,dp,dm=TA.adx(h,l,c); p=[]
         if not np.isnan(e200[-1]):
-            bull = e20[-1]>e50[-1]>e200[-1]; bear = e20[-1]<e50[-1]<e200[-1]
-            parts.append(1.0 if bull else 0.0 if bear else 0.5)
-            parts.append(0.85 if c[-1]>e200[-1] else 0.15)
-            meta["ema_bull"] = bool(bull)
+            p.append(0.90 if c[-1]>e50[-1]>e200[-1] else 0.10 if c[-1]<e50[-1]<e200[-1] else 0.50)
+            p.append(0.80 if c[-1]>e200[-1] else 0.20)
+        if not np.isnan(adx_v[-1]) and adx_v[-1]>25:
+            p.append(0.85 if dp[-1]>dm[-1] else 0.15)
+        # Ichimoku (quick)
+        if len(h)>=52:
+            tk=(h[-9:].max()+l[-9:].min())/2; kj=(h[-26:].max()+l[-26:].min())/2
+            sa=(tk+kj)/2; sb=(h[-52:].max()+l[-52:].min())/2
+            ct=max(sa,sb); cb=min(sa,sb)
+            p.append(1.0 if c[-1]>ct else 0.0 if c[-1]<cb else 0.5)
+            p.append(0.80 if tk>kj else 0.20)
+        layers.append(_layer("TREND",p,0.22))
+    except: pass
 
-        if not np.isnan(adx[-1]):
-            strong = adx[-1] > 25; bull_adx = di_p[-1]>di_m[-1]
-            parts.append((0.9 if bull_adx else 0.1) if strong else 0.5)
-            meta["adx"] = round(float(adx[-1]),2)
+    # 2. MOMENTUM ─────────────────────────────────────────────────────────────
+    try:
+        rsi=TA.rsi(c,14); _,_,hist=TA.macd(c); ks=TA.stochrsi(c); w_=TA.wr(h,l,c); p=[]
+        if not np.isnan(rsi[-1]):
+            r=rsi[-1]
+            p.append(0.88 if 55<=r<=75 else 0.55 if 45<=r<55 else 0.32 if r>75 else 0.68 if r<30 else 0.28)
+        if not np.isnan(hist[-1]) and not np.isnan(hist[-2]):
+            hp=hist[-1]>0; hr=hist[-1]>hist[-2]
+            p.append(0.92 if hp and hr else 0.68 if hp else 0.38 if hr else 0.08)
+        if len(ks)>=2 and not np.isnan(ks[-1]) and not np.isnan(ks[-2]):
+            p.append(0.85 if ks[-1]>50 and ks[-1]>ks[-2] else 0.60 if ks[-1]>50 else 0.25)
+        if not np.isnan(w_[-1]):
+            wv=w_[-1]; p.append(0.82 if -50<=wv<=-20 else 0.28 if wv>-20 else 0.70 if wv<-80 else 0.50)
+        layers.append(_layer("MOMENTUM",p,0.20))
+    except: pass
 
-        sa, sb = ichi["senkou_a"][-1], ichi["senkou_b"][-1]
-        if not (np.isnan(sa) or np.isnan(sb)):
-            top = max(sa,sb); bot = min(sa,sb)
-            parts.append(1.0 if c[-1]>top else 0.0 if c[-1]<bot else 0.5)
+    # 3. VOLUME ───────────────────────────────────────────────────────────────
+    try:
+        obv=TA.obv(c,v); p=[]
+        if len(obv)>=10:
+            os_=(obv[-1]-obv[-10])/(abs(obv[-10])+1e-10)
+            ps_=(c[-1]-c[-10])/(c[-10]+1e-10)
+            cv=(os_>0)==(ps_>0)
+            p.append(0.88 if cv and os_>0 else 0.10 if cv else 0.78 if os_>0 else 0.22)
+        if len(v)>=20:
+            avg=v[-21:-1].mean(); r=v[-1]/(avg+1e-10)
+            p.append(0.92 if r>2.0 and c[-1]>c[-2] else 0.68 if r>1.5 else 0.42 if r<0.5 else 0.55)
+        layers.append(_layer("VOLUME",p,0.15))
+    except: pass
 
-        tk, kj = ichi["tenkan"][-1], ichi["kijun"][-1]
-        if not (np.isnan(tk) or np.isnan(kj)):
-            parts.append(0.80 if tk>kj else 0.20)
+    # 4. STRUCTURE ────────────────────────────────────────────────────────────
+    try:
+        bs,be=TA.swing(list(h),list(l))
+        bf=sum(1 for i in range(max(1,len(h)-20),len(h)-1) if i>0 and l[i+1]>h[i-1])
+        brf=sum(1 for i in range(max(1,len(h)-20),len(h)-1) if i>0 and h[i+1]<l[i-1])
+        p1=0.90 if bs else 0.05 if be else 0.50
+        p2=0.80 if bf>brf else 0.20 if brf>bf else 0.50
+        layers.append(_layer("STRUCTURE",[(p1+p2)/2],0.18))
+    except: pass
 
-        score = float(np.mean(parts)) if parts else 0.5
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("TREND", score, 0.22, d, meta)
-
-    # ── Warstwa 2: Momentum ───────────────────────────────────────────────────
-    @staticmethod
-    def layer_momentum(candles: List[Candle]) -> LayerScore:
-        c,h,l,_ = EnsembleEngine._candles_to_arrays(candles)
-        parts = []; meta = {}
-
-        rsi14 = TA.rsi(c,14)
-        _,_,hist = TA.macd(c)
-        ks,kd = TA.stoch_rsi(c)
-        wpr = TA.williams_r(h,l,c,14)
-
-        if not np.isnan(rsi14[-1]):
-            r = rsi14[-1]; meta["rsi"] = round(r,2)
-            parts.append(0.90 if 55<=r<=75 else 0.55 if 45<=r<55
-                         else 0.35 if r>75 else 0.65 if r<30 else 0.30)
-
-        if not (np.isnan(hist[-1]) or np.isnan(hist[-2])):
-            hp = hist[-1]>0; hr = hist[-1]>hist[-2]
-            parts.append(0.95 if hp and hr else 0.70 if hp else 0.40 if hr else 0.10)
-
-        if not (np.isnan(ks[-1]) or np.isnan(kd[-1])):
-            cross = ks[-1]>kd[-1] and ks[-2]<=kd[-2]
-            parts.append(0.95 if cross else 0.75 if ks[-1]>kd[-1] and ks[-1]<80 else
-                         0.45 if ks[-1]>kd[-1] else 0.25)
-
-        if not np.isnan(wpr[-1]):
-            w = wpr[-1]; meta["wpr"] = round(float(w),2)
-            parts.append(0.85 if -50<=w<=-20 else 0.30 if w>-20 else 0.70 if w<-80 else 0.50)
-
-        score = float(np.mean(parts)) if parts else 0.5
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("MOMENTUM", score, 0.20, d, meta)
-
-    # ── Warstwa 3: Volume ─────────────────────────────────────────────────────
-    @staticmethod
-    def layer_volume(candles: List[Candle]) -> LayerScore:
-        c,h,l,v = EnsembleEngine._candles_to_arrays(candles)
-        parts = []; meta = {}
-
-        obv = TA.obv(c,v)
-        vd  = TA.vwap_dev(h,l,c,v,20)
-
-        if len(obv) >= 10:
-            os_ = (obv[-1]-obv[-10])/(abs(obv[-10])+1e-10)
-            ps_ = (c[-1]-c[-10])/(c[-10]+1e-10)
-            conv = (os_>0 and ps_>0) or (os_<0 and ps_<0)
-            parts.append(0.90 if conv and os_>0 else 0.10 if conv and os_<0
-                         else 0.80 if os_>0 else 0.25)
-            meta["obv_slope"] = round(float(os_),4)
-
-        if not np.isnan(vd[-1]):
-            dv = vd[-1]; meta["vwap_dev"] = round(float(dv),3)
-            parts.append(0.85 if 0.3<=dv<=3.0 else 0.40 if dv>3.0
-                         else 0.55 if -1.0<=dv<0.3 else 0.30)
-
-        if len(v) >= 20:
-            avg = v[-21:-1].mean(); r = v[-1]/(avg+1e-10)
-            meta["vol_ratio"] = round(float(r),2)
-            parts.append(0.95 if r>2.0 and c[-1]>c[-2] else
-                         0.70 if r>1.5 else 0.45 if r<0.5 else 0.55)
-
-        score = float(np.mean(parts)) if parts else 0.5
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("VOLUME", score, 0.15, d, meta)
-
-    # ── Warstwa 4: Market Structure ───────────────────────────────────────────
-    @staticmethod
-    def layer_structure(candles: List[Candle]) -> LayerScore:
-        c,h,l,_ = EnsembleEngine._candles_to_arrays(candles)
-        st = TA.swing_struct(h, l)
-        parts = []; meta = {}
-
-        parts.append(0.95 if st["hh_hl"] else 0.05 if st["lh_ll"] else 0.50)
-        parts.append(0.90 if st["bos_up"] else 0.10 if st["bos_dn"] else 0.50)
-
-        # Fair Value Gaps
-        bull_fvg = sum(1 for i in range(max(1,len(h)-20), len(h)-1)
-                       if l[i+1] > h[i-1])
-        bear_fvg = sum(1 for i in range(max(1,len(h)-20), len(h)-1)
-                       if h[i+1] < l[i-1])
-        meta.update({"hh_hl": st["hh_hl"], "bos_up": st["bos_up"],
-                     "bull_fvg": bull_fvg, "bear_fvg": bear_fvg})
-
-        parts.append(0.80 if bull_fvg>bear_fvg else 0.20 if bear_fvg>bull_fvg else 0.50)
-
-        score = float(np.mean(parts)) if parts else 0.5
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("STRUCTURE", score, 0.18, d, meta)
-
-    # ── Warstwa 5: Volatility ─────────────────────────────────────────────────
-    @staticmethod
-    def layer_volatility(candles: List[Candle]) -> LayerScore:
-        c,h,l,_ = EnsembleEngine._candles_to_arrays(candles)
-        parts = []; meta = {}
-
-        atr14 = TA.atr(h,l,c,14); atr_ma = TA.ema(atr14,50)
-        bbu,_,bbl = TA.bb(c,20); kcu,_,kcl = TA.keltner(h,l,c,20)
-
-        if not (np.isnan(atr14[-1]) or np.isnan(atr_ma[-1])):
-            r = atr14[-1]/(atr_ma[-1]+1e-10); meta["atr_ratio"] = round(float(r),3)
-            parts.append(0.80 if 1.0<=r<=2.0 else 0.50 if r>2.0 else 0.65)
-
-        if not (np.isnan(bbu[-1]) or np.isnan(kcu[-1])):
-            sq_now  = bbu[-1]<kcu[-1] and bbl[-1]>kcl[-1]
-            sq_prev = bbu[-2]<kcu[-2] and bbl[-2]>kcl[-2]
-            if sq_prev and not sq_now:
-                parts.append(0.92 if c[-1]>((bbu[-1]+bbl[-1])/2) else 0.08)
-                meta["squeeze_release"] = "UP" if c[-1]>((bbu[-1]+bbl[-1])/2) else "DN"
-            else:
-                parts.append(0.60 if sq_now else 0.55)
-
+    # 5. VOLATILITY ───────────────────────────────────────────────────────────
+    try:
+        atr14=TA.atr(h,l,c,14); atrma=TA.ema(atr14,50)
+        bbu,_,bbl=TA.bb(c,20); kcu,_,kcl=TA.kelt(h,l,c,20); p=[]
+        if not np.isnan(atr14[-1]) and not np.isnan(atrma[-1]):
+            r=atr14[-1]/(atrma[-1]+1e-10); p.append(0.80 if 1<=r<=2 else 0.50 if r>2 else 0.62)
+        if not np.isnan(bbu[-1]) and not np.isnan(kcu[-1]):
+            sq=(bbu[-1]<kcu[-1] and bbl[-1]>kcl[-1])
+            sp=len(bbu)>1 and (bbu[-2]<kcu[-2] and bbl[-2]>kcl[-2])
+            if sp and not sq: p.append(0.90 if c[-1]>((bbu[-1]+bbl[-1])/2) else 0.10)
+            else: p.append(0.58 if sq else 0.55)
         if not np.isnan(kcu[-1]):
-            parts.append(0.85 if c[-1]>kcu[-1] else 0.15 if c[-1]<kcl[-1] else 0.55)
+            p.append(0.82 if c[-1]>kcu[-1] else 0.15 if c[-1]<kcl[-1] else 0.52)
+        layers.append(_layer("VOLATILITY",p,0.10))
+    except: pass
 
-        score = float(np.mean(parts)) if parts else 0.5
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("VOLATILITY", score, 0.10, d, meta)
-
-    # ── Warstwa 6: Funding / OI ───────────────────────────────────────────────
-    @staticmethod
-    def layer_funding(funding: float, oi_delta: float) -> LayerScore:
-        parts = []
-        parts.append(0.95 if funding<-0.0003 else 0.75 if funding<0
-                     else 0.55 if funding<0.0003 else 0.40 if funding<0.001 else 0.15)
-        parts.append(0.85 if oi_delta>3.0 else 0.65 if oi_delta>0.5
-                     else 0.50 if oi_delta>-0.5 else 0.20 if oi_delta<-3.0 else 0.35)
-        score = float(np.mean(parts))
-        meta = {"funding": round(funding*100,5), "oi_delta": round(oi_delta,3)}
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("FUNDING_OI", score, 0.08, d, meta)
-
-    # ── Warstwa 7: Cross-Timeframe Agreement ──────────────────────────────────
-    @staticmethod
-    def layer_cross_tf(s1h: float, s4h: float, s1d: float) -> LayerScore:
-        scores = [s1h, s4h, s1d]
-        bull = sum(1 for s in scores if s>0.60)
-        bear = sum(1 for s in scores if s<0.40)
-        w = s1h*0.25 + s4h*0.35 + s1d*0.40
-        if   bull==3: score = min(0.98, w*1.12); agr = "FULL_BULL"
-        elif bear==3: score = max(0.02, w*0.88); agr = "FULL_BEAR"
-        elif bull==2: score = w;                  agr = "MAJ_BULL"
-        elif bear==2: score = w;                  agr = "MAJ_BEAR"
-        else:         score = 0.50;               agr = "MIXED"
-        meta = {"s1h": round(s1h,3), "s4h": round(s4h,3), "s1d": round(s1d,3), "agreement": agr}
-        d = Direction.LONG if score>0.55 else Direction.SHORT if score<0.45 else Direction.FLAT
-        return LayerScore("CROSS_TF", score, 0.07, d, meta)
-
-    # ── Ensemble ──────────────────────────────────────────────────────────────
-    @staticmethod
-    def compute(
-        candles_1h: List[Candle],
-        candles_4h: List[Candle],
-        candles_1d: List[Candle],
-        funding:    float = 0.0,
-        oi_delta:   float = 0.0,
-        cfg:        ATEConfig = None,
-    ) -> Tuple[float, Direction, List[LayerScore]]:
-        """
-        Oblicza confidence i kierunek na podstawie wszystkich 7 warstw.
-        Zwraca (confidence, direction, layers).
-        """
-        cfg = cfg or ATEConfig()
-
-        def single(candles, minlen=60):
-            if len(candles) < minlen: return 0.5, []
-            ll = [EnsembleEngine.layer_trend(candles),
-                  EnsembleEngine.layer_momentum(candles),
-                  EnsembleEngine.layer_volume(candles),
-                  EnsembleEngine.layer_structure(candles),
-                  EnsembleEngine.layer_volatility(candles)]
-            tw = sum(x.weight for x in ll)
-            return sum(x.score*x.weight for x in ll)/tw, ll
-
-        s1h, _ = single(candles_1h)
-        s4h, layers4h = single(candles_4h)
-        s1d, _ = single(candles_1d)
-
-        fl = EnsembleEngine.layer_funding(funding, oi_delta)
-        ctf = EnsembleEngine.layer_cross_tf(s1h, s4h, s1d)
-
-        all_layers = layers4h + [fl, ctf]
-        if not all_layers:
-            return 0.5, Direction.FLAT, []
-
-        tw = sum(x.weight for x in all_layers)
-        confidence = sum(x.score*x.weight for x in all_layers) / tw
-
-        # Gate: min 5/7 warstw w tym samym kierunku
-        bull_n = sum(1 for x in all_layers if x.direction == Direction.LONG)
-        bear_n = sum(1 for x in all_layers if x.direction == Direction.SHORT)
-        min_agree = cfg.min_layers_agree
-
-        if bull_n >= min_agree and confidence >= cfg.confidence_threshold:
-            direction = Direction.LONG
-        elif bear_n >= min_agree and (1-confidence) >= cfg.confidence_threshold:
-            direction = Direction.SHORT
-            confidence = 1 - confidence   # odwróć dla short
-        else:
-            direction = Direction.FLAT
-            confidence = 0.5
-
-        return confidence, direction, all_layers
+    if not layers: return 0.5,layers
+    tw=sum(x.w for x in layers)
+    return sum(x.score*x.w for x in layers)/(tw+1e-10), layers
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  LIVE DATA BUS — agregacja danych ze wszystkich giełd
-# ══════════════════════════════════════════════════════════════════════════════
+def full_signal(c1h,c4h,c1d,funding=0.0,cfg:Cfg=None) -> Sig:
+    cfg=cfg or Cfg()
+    s1h,l1h=eval_tf(c1h); s4h,l4h=eval_tf(c4h); s1d,_=eval_tf(c1d)
+    if not l4h: return Sig(why="Brak danych 4h")
 
-class LiveDataBus:
-    """
-    Pobiera i agreguje dane ze wszystkich dostępnych giełd równolegle.
-    Przechowuje OHLCV cache, ticki i dane futures (funding, OI).
-    Zarządza stanem każdej giełdy i auto-reconnect.
-    """
+    # Layer 6: Funding/OI
+    f=0.88 if funding<-3e-4 else 0.70 if funding<0 else 0.52 if funding<3e-4 else 0.38 if funding<1e-3 else 0.14
+    l4h.append(Lr("FUNDING",f,0.08,D.LONG if f>0.55 else D.SHORT if f<0.45 else D.FLAT))
 
-    def __init__(self, cfg: ATEConfig):
-        self.cfg = cfg
-        self.log = logging.getLogger("ATE·DataBus")
+    # Layer 7: Cross-TF
+    bull_tf=sum(1 for s in [s1h,s4h,s1d] if s>0.60)
+    bear_tf=sum(1 for s in [s1h,s4h,s1d] if s<0.40)
+    ws=s1h*0.25+s4h*0.40+s1d*0.35
+    ctf=min(0.97,ws*1.10) if bull_tf==3 else max(0.03,ws*0.90) if bear_tf==3 else ws
+    l4h.append(Lr("CROSS_TF",ctf,0.07,D.LONG if ctf>0.55 else D.SHORT if ctf<0.45 else D.FLAT))
 
-        # Exchange instances — publiczne (bez klucza)
-        self._pub_exchanges: Dict[str, ccxt_async.Exchange] = {}
-        # Exchange instances — prywatne (z kluczem, do zleceń)
-        self._prv_exchanges: Dict[str, ccxt_async.Exchange] = {}
-        # Stan zdrowia każdej giełdy
-        self.health: Dict[str, ExchangeHealth] = {}
-        # Cache OHLCV: {symbol: {exchange: {tf: [Candle]}}}
-        self._ohlcv: Dict[str, Dict[str, Dict[str, List[Candle]]]] = defaultdict(
-            lambda: defaultdict(dict))
-        # Cache tickerów: {symbol: {exchange: dict}}
-        self._tickers: Dict[str, Dict[str, dict]] = defaultdict(dict)
-        # Funding cache: {symbol: {exchange: float}}
-        self._funding: Dict[str, Dict[str, float]] = defaultdict(dict)
-        # OI history: {symbol: deque[(ts, oi)]}
-        self._oi_hist: Dict[str, deque] = defaultdict(lambda: deque(maxlen=60))
-        # Dostępne symbole na każdej giełdzie
-        self._markets: Dict[str, Set[str]] = defaultdict(set)
-        # Ostatni refresh OHLCV: {symbol_ex_tf: ts}
-        self._ohlcv_ts: Dict[str, float] = {}
-        # Callbacks na każdy tick
-        self._tick_callbacks: List[Callable] = []
+    # Ensemble
+    tw=sum(x.w for x in l4h)
+    conf=sum(x.score*x.w for x in l4h)/(tw+1e-10)
+    bn=sum(1 for x in l4h if x.dir==D.LONG)
+    rn=sum(1 for x in l4h if x.dir==D.SHORT)
 
-    def on_tick(self, cb: Callable): self._tick_callbacks.append(cb)
+    if bn>=cfg.min_layers and conf>=cfg.confidence:
+        return Sig(dir=D.LONG, conf=conf, layers=l4h)
+    elif rn>=cfg.min_layers and (1-conf)>=cfg.confidence:
+        return Sig(dir=D.SHORT, conf=1-conf, layers=l4h)
+    else:
+        return Sig(why=f"bull={bn} bear={rn} conf={conf:.3f} "
+                       f"(need ≥{cfg.min_layers} layers + conf≥{cfg.confidence})")
 
-    # ── Inicjalizacja ─────────────────────────────────────────────────────────
 
-    async def initialize(self):
-        """Tworzy instancje ccxt i ładuje markety dla wszystkich giełd."""
-        self.log.info("📡 Inicjalizacja LiveDataBus...")
+# ──────────────────────────────────────────────────────────────────────────────
+#  DATA LAYER
+# ──────────────────────────────────────────────────────────────────────────────
 
-        # Publiczne (dla danych)
-        for ex_id in self.cfg.data_only_exchanges:
+class DL:
+    def __init__(self,cfg:Cfg):
+        self.cfg=cfg; self.log=logging.getLogger("ATE·Data")
+        self.exs:Dict[str,Any]={}; self.health:Dict[str,ExH]={}
+        self._markets:Dict[str,Dict]={}
+        self._ohlcv:Dict=defaultdict(lambda:defaultdict(dict))
+        self._ohlcv_ts:Dict[str,float]={}
+        self._tickers:Dict[str,Dict[str,dict]]=defaultdict(dict)
+        self._funding:Dict[str,Dict[str,float]]=defaultdict(dict)
+
+    async def init(self):
+        self.log.info(f"📡 Łączę z {len(self.cfg.enabled_ex)} giełdami (publiczne)...")
+        async def _one(eid):
+            p=PUB_EX.get(eid,{})
+            cls=getattr(ccxt_async,eid,None)
+            if not cls: return
+            ex=cls({"enableRateLimit":True,"timeout":12000,**p.get("options",{})})
             try:
-                cls = getattr(ccxt_async, ex_id, None)
-                if cls is None: continue
-                ex = cls({"enableRateLimit": True, "timeout": 12_000})
-                self._pub_exchanges[ex_id] = ex
-                self.health[ex_id] = ExchangeHealth(ex_id)
+                t0=time.time(); m=await asyncio.wait_for(ex.load_markets(),timeout=20)
+                lat=(time.time()-t0)*1000
+                self.exs[eid]=ex; self._markets[eid]=m
+                self.health[eid]=ExH(eid,ES.OK,0,time.time(),0,lat,len(m))
+                self.log.info(f"  ✅ [{eid}] {len(m)} par  {lat:.0f}ms")
+            except asyncio.TimeoutError:
+                self.log.warning(f"  ⏱ [{eid}] timeout")
+                self.health[eid]=ExH(eid,ES.OFFLINE)
             except Exception as e:
-                self.log.warning(f"[{ex_id}] init: {e}")
+                self.log.warning(f"  ✗ [{eid}] {str(e)[:60]}")
+                self.health[eid]=ExH(eid,ES.OFFLINE)
+        await asyncio.gather(*[_one(e) for e in self.cfg.enabled_ex],return_exceptions=True)
+        ok=sum(1 for h in self.health.values() if h.st==ES.OK)
+        self.log.info(f"✅ {ok}/{len(self.cfg.enabled_ex)} giełd online")
 
-        # Prywatne (dla zleceń)
-        for ex_id, creds in self.cfg.exchange_credentials.items():
-            key = creds.get("api_key",""); secret = creds.get("secret","")
-            if not (key and secret): continue
-            try:
-                cls = getattr(ccxt_async, ex_id, None)
-                if cls is None: continue
-                params = {"apiKey": key, "secret": secret,
-                          "enableRateLimit": True, "timeout": 15_000}
-                if pw := creds.get("password"): params["password"] = pw
-                params.update(creds.get("options", {}))
-                ex = cls(params)
-                self._prv_exchanges[ex_id] = ex
-                # Jeśli nie ma jeszcze publicznego connectora
-                if ex_id not in self._pub_exchanges:
-                    self._pub_exchanges[ex_id] = ex
-                    self.health[ex_id] = ExchangeHealth(ex_id)
-                self.log.info(f"[{ex_id}] 🔑 Klucz API załadowany")
-            except Exception as e:
-                self.log.warning(f"[{ex_id}] private init: {e}")
-
-        # Ładuj markety równolegle
-        tasks = [self._load_markets(ex_id) for ex_id in self._pub_exchanges]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        ok_count = sum(1 for r in results if r is True)
-        self.log.info(f"✅ {ok_count}/{len(self._pub_exchanges)} giełd aktywnych")
-
-    async def _load_markets(self, ex_id: str) -> bool:
-        ex = self._pub_exchanges.get(ex_id)
-        if not ex: return False
-        try:
-            t0 = time.time()
-            markets = await ex.load_markets()
-            self._markets[ex_id] = set(markets.keys())
-            self.health[ex_id].latency_ms = (time.time()-t0)*1000
-            self.health[ex_id].last_success_ts = time.time()
-            self.health[ex_id].status = ExchangeStatus.HEALTHY
-            self.log.info(f"[{ex_id}] ✓ {len(self._markets[ex_id])} symboli")
-            return True
-        except Exception as e:
-            self._mark_error(ex_id, str(e))
-            return False
-
-    # ── Pobieranie danych ─────────────────────────────────────────────────────
-
-    def _is_healthy(self, ex_id: str) -> bool:
-        h = self.health.get(ex_id)
-        if not h: return False
-        if h.status == ExchangeStatus.OFFLINE: return False
-        if h.backoff_until > time.time(): return False
-        return h.status != ExchangeStatus.PAUSED
-
-    def _mark_error(self, ex_id: str, msg: str):
-        h = self.health.get(ex_id)
+    def _ok(self,eid): h=self.health.get(eid); return h and h.st!=ES.OFFLINE and time.time()>h.bf
+    def _err(self,eid):
+        h=self.health.get(eid)
         if not h: return
-        h.consecutive_err += 1; h.total_errors += 1
-        h.last_error_ts = time.time(); h.last_error_msg = msg[:200]
-        cfg = self.cfg
-        if h.consecutive_err >= cfg.max_consecutive_errors:
-            backoff = cfg.error_backoff_base ** min(h.consecutive_err, 8)
-            h.backoff_until = time.time() + backoff
-            h.status = ExchangeStatus.DEGRADED
-            self.log.warning(f"[{ex_id}] 🔴 {h.consecutive_err} errors — backoff {backoff:.0f}s")
-
-    def _mark_ok(self, ex_id: str, latency_ms: float = 0):
-        h = self.health.get(ex_id)
-        if not h: return
-        h.consecutive_err = 0; h.last_success_ts = time.time()
-        h.latency_ms = latency_ms; h.status = ExchangeStatus.HEALTHY
-
-    def _resolve_symbol(self, ex_id: str, symbol: str) -> Optional[str]:
-        """Mapuje unified symbol na dostępny w tej giełdzie."""
-        markets = self._markets.get(ex_id, set())
-        if symbol in markets: return symbol
-        # Próbuj warianty
-        for variant in [symbol.split(":")[0], symbol.replace(":USDT",""), symbol+"T"]:
-            if variant in markets: return variant
+        h.errs+=1
+        if h.errs>=5: h.bf=time.time()+min(300,2**h.errs); h.st=ES.DEGRADED
+    def _succ(self,eid,lat):
+        h=self.health.get(eid)
+        if h: h.errs=0; h.ok_ts=time.time(); h.lat=lat; h.st=ES.OK
+    def _res(self,eid,sym):
+        m=self._markets.get(eid,{})
+        if sym in m: return sym
+        for v in [sym.split(":")[0],sym.replace(":USDT","")]:
+            if v in m: return v
         return None
-
-    async def _safe_call(self, ex_id: str, coro, fallback=None):
-        """Wykonuje coroutine z obsługą błędów i pomiarem latencji."""
-        if not self._is_healthy(ex_id): return fallback
+    async def _call(self,eid,coro,fb=None):
+        if not self._ok(eid): return fb
         try:
-            t0 = time.time()
-            result = await asyncio.wait_for(coro, timeout=12.0)
-            self._mark_ok(ex_id, (time.time()-t0)*1000)
-            return result
-        except asyncio.TimeoutError:
-            self._mark_error(ex_id, "TIMEOUT")
-        except ccxt_async.NetworkError as e:
-            self._mark_error(ex_id, f"NetworkError: {e}")
-        except ccxt_async.ExchangeError as e:
-            self._mark_error(ex_id, f"ExchangeError: {e}")
-        except Exception as e:
-            self._mark_error(ex_id, str(e)[:100])
-        return fallback
+            t0=time.time(); r=await asyncio.wait_for(coro,timeout=10)
+            self._succ(eid,(time.time()-t0)*1000); return r
+        except: self._err(eid); return fb
 
-    async def fetch_ticker_all(self, symbol: str) -> Dict[str, dict]:
-        """Pobiera ticker dla symbolu ze WSZYSTKICH giełd równolegle."""
-        async def _one(ex_id):
-            sym = self._resolve_symbol(ex_id, symbol)
-            if not sym: return ex_id, None
-            ex = self._pub_exchanges[ex_id]
-            t = await self._safe_call(ex_id, ex.fetch_ticker(sym))
-            return ex_id, t
+    async def ohlcv(self,eid,sym,tf,limit=250):
+        key=f"{sym}|{eid}|{tf}"
+        ttl={"1m":30,"5m":90,"15m":180,"1h":600,"4h":2400,"1d":10800}.get(tf,300)
+        if key in self._ohlcv_ts and time.time()-self._ohlcv_ts[key]<ttl:
+            return self._ohlcv[sym][eid].get(tf,[])
+        s=self._res(eid,sym)
+        if not s or eid not in self.exs: return []
+        r=await self._call(eid,self.exs[eid].fetch_ohlcv(s,tf,limit=limit),[])
+        if not r: return []
+        cs=[Candle(x[0],x[1],x[2],x[3],x[4],x[5]) for x in r if len(x)>=6]
+        self._ohlcv[sym][eid][tf]=cs; self._ohlcv_ts[key]=time.time()
+        return cs
 
-        results = await asyncio.gather(*[_one(ex_id)
-                                         for ex_id in self._pub_exchanges], return_exceptions=True)
-        tickers = {}
-        for r in results:
-            if isinstance(r, tuple) and r[1] is not None:
-                tickers[r[0]] = r[1]
-        self._tickers[symbol] = tickers
-        return tickers
+    async def best_ohlcv(self,sym,tf,limit=250):
+        for eid in sorted(self.cfg.enabled_ex,key=lambda x:PUB_EX.get(x,{}).get("prio",9)):
+            if not self._ok(eid): continue
+            cs=await self.ohlcv(eid,sym,tf,limit)
+            if len(cs)>=50: return eid,cs
+        return "",[]
 
-    async def fetch_ohlcv(self, ex_id: str, symbol: str,
-                           tf: str, limit: int = 300) -> List[Candle]:
-        """Pobiera OHLCV z jednej giełdy z cache TTL."""
-        cache_key = f"{symbol}|{ex_id}|{tf}"
-        now = time.time()
-        # Cache hit — różne TTL zależnie od TF
-        ttl = {"1m":30,"5m":120,"15m":300,"1h":900,"4h":3600,"1d":14400}.get(tf,300)
-        if cache_key in self._ohlcv_ts and now - self._ohlcv_ts[cache_key] < ttl:
-            return self._ohlcv[symbol][ex_id].get(tf, [])
+    async def tickers_all(self,sym):
+        async def _one(eid):
+            s=self._res(eid,sym)
+            if not s or eid not in self.exs: return eid,None
+            t=await self._call(eid,self.exs[eid].fetch_ticker(s))
+            return eid,t
+        res=await asyncio.gather(*[_one(e) for e in self.cfg.enabled_ex if self._ok(e)],return_exceptions=True)
+        tks={r[0]:r[1] for r in res if isinstance(r,tuple) and r[1]}
+        self._tickers[sym]=tks; return tks
 
-        sym = self._resolve_symbol(ex_id, symbol)
-        if not sym: return []
-        ex = self._pub_exchanges.get(ex_id)
-        if not ex: return []
+    async def funding(self,eid,sym):
+        ex=self.exs.get(eid)
+        if not ex or not hasattr(ex,"fetch_funding_rate"): return 0.0
+        s=self._res(eid,sym)
+        if not s: return 0.0
+        fr=await self._call(eid,ex.fetch_funding_rate(s),{})
+        return float(fr.get("fundingRate",0.0)) if fr else 0.0
 
-        raw = await self._safe_call(ex_id, ex.fetch_ohlcv(sym, tf, limit=limit), [])
-        if not raw: return []
+    def price(self,sym):
+        t=self._tickers.get(sym,{}); ps=[float(v.get("last") or v.get("close") or 0) for v in t.values()]
+        ps=[p for p in ps if p>0]; return (float(np.median(ps)),len(ps)) if ps else (0.0,0)
 
-        candles = [Candle(r[0],r[1],r[2],r[3],r[4],r[5]) for r in raw]
-        self._ohlcv[symbol][ex_id][tf] = candles
-        self._ohlcv_ts[cache_key] = now
-        return candles
+    def ohlcv_count(self):
+        return sum(1 for s in self.cfg.watchlist if any(
+            len(self._ohlcv[s][e].get("4h",[]))>=50 for e in self.cfg.enabled_ex))
 
-    async def fetch_ohlcv_best(self, symbol: str, tf: str,
-                                limit: int = 300) -> Tuple[str, List[Candle]]:
-        """Pobiera OHLCV z najlepszej dostępnej giełdy (priorytet 1→3)."""
-        # Priorytet: Binance > Bybit > OKX > reszta
-        priority = ["binanceusdm","bybit","okx","gate","mexc","bitget","phemex","bitmex"]
-        for ex_id in priority:
-            if ex_id not in self._pub_exchanges: continue
-            if not self._is_healthy(ex_id): continue
-            candles = await self.fetch_ohlcv(ex_id, symbol, tf, limit)
-            if len(candles) >= 50:
-                return ex_id, candles
-        return "", []
-
-    async def fetch_ohlcv_all_parallel(self, symbol: str, tf: str,
-                                        limit: int = 300) -> Dict[str, List[Candle]]:
-        """Pobiera OHLCV dla symbolu ze wszystkich giełd równolegle."""
-        tasks = [(ex_id, self.fetch_ohlcv(ex_id, symbol, tf, limit))
-                 for ex_id in self._pub_exchanges if self._is_healthy(ex_id)]
-        results = await asyncio.gather(*[t[1] for t in tasks], return_exceptions=True)
-        return {tasks[i][0]: r for i,r in enumerate(results)
-                if not isinstance(r, Exception) and r}
-
-    async def fetch_funding(self, ex_id: str, symbol: str) -> float:
-        ex = self._pub_exchanges.get(ex_id)
-        if not ex: return 0.0
-        sym = self._resolve_symbol(ex_id, symbol)
-        if not sym: return 0.0
-        if hasattr(ex, "fetch_funding_rate"):
-            fr = await self._safe_call(ex_id, ex.fetch_funding_rate(sym), {})
-            return float(fr.get("fundingRate", 0.0)) if fr else 0.0
-        return 0.0
-
-    async def fetch_oi(self, ex_id: str, symbol: str) -> float:
-        ex = self._pub_exchanges.get(ex_id)
-        if not ex or not hasattr(ex, "fetch_open_interest"): return 0.0
-        sym = self._resolve_symbol(ex_id, symbol)
-        if not sym: return 0.0
-        oi = await self._safe_call(ex_id, ex.fetch_open_interest(sym), {})
-        if not oi: return 0.0
-        return float(oi.get("openInterestValue") or oi.get("openInterest") or 0.0)
-
-    async def fetch_balance(self, ex_id: str) -> float:
-        """Pobiera dostępne saldo USDT/USD."""
-        ex = self._prv_exchanges.get(ex_id)
-        if not ex: return 0.0
+    async def discover(self):
+        eid=next((e for e in ["binanceusdm","bybit","okx"] if e in self.exs and self._ok(e)),None)
+        if not eid: return []
         try:
-            bal = await ex.fetch_balance({"type": "future"})
-            for key in ["USDT","USD","BUSD"]:
-                if key in bal.get("free", {}):
-                    return float(bal["free"][key])
-        except Exception as e:
-            self.log.debug(f"[{ex_id}] balance error: {e}")
-        return 0.0
+            t=await self._call(eid,self.exs[eid].fetch_tickers(),{})
+            if not t: return []
+            sc=[(s,float(t[s].get("quoteVolume") or 0)*abs(float(t[s].get("percentage") or 0)))
+                for s in t if "USDT" in s and float(t[s].get("quoteVolume") or 0)>2e6]
+            sc.sort(key=lambda x:x[1],reverse=True)
+            return [s for s,_ in sc[:self.cfg.max_symbols]]
+        except: return []
 
-    async def set_leverage(self, ex_id: str, symbol: str, leverage: int) -> bool:
-        ex = self._prv_exchanges.get(ex_id)
-        if not ex: return False
-        sym = self._resolve_symbol(ex_id, symbol)
-        if not sym: return False
-        try:
-            await ex.set_leverage(leverage, sym)
-            return True
-        except Exception as e:
-            self.log.debug(f"[{ex_id}] set_leverage {symbol}: {e}")
-            return False
-
-    def get_aggregate_price(self, symbol: str) -> Tuple[float, int]:
-        """Zwraca (mediana_ceny, liczba_giełd)."""
-        tickers = self._tickers.get(symbol, {})
-        prices = []
-        for t in tickers.values():
-            p = float(t.get("last") or t.get("close") or 0)
-            if p > 0: prices.append(p)
-        if not prices: return 0.0, 0
-        return float(np.median(prices)), len(prices)
-
-    def get_aggregate_funding(self, symbol: str) -> float:
-        fundings = [v for v in self._funding.get(symbol, {}).values() if v != 0]
-        return float(np.mean(fundings)) if fundings else 0.0
-
-    def get_oi_delta(self, symbol: str) -> float:
-        hist = list(self._oi_hist.get(symbol, []))
-        if len(hist) < 2: return 0.0
-        now_ms = int(time.time()*1000)
-        ts_1h = now_ms - 3_600_000
-        old = next((v for ts,v in reversed(hist) if ts<=ts_1h), None)
-        total = sum(v for _,v in hist[-3:]) / 3  # moving avg
-        return (total-old)/old*100 if old and old>0 and total>0 else 0.0
-
-    async def discover_top_symbols(self, n: int = 20) -> List[str]:
-        """Automatycznie odkrywa najlepsze pary wg vol × volatility score."""
-        ex_id = next((e for e in ["binanceusdm","bybit","okx"]
-                      if e in self._pub_exchanges and self._is_healthy(e)), None)
-        if not ex_id: return []
-
-        ex = self._pub_exchanges[ex_id]
-        try:
-            tickers = await self._safe_call(ex_id, ex.fetch_tickers(), {})
-            if not tickers: return []
-            scores = []
-            for sym, t in tickers.items():
-                if "/USDT" not in sym: continue
-                vol = float(t.get("quoteVolume") or 0)
-                chg = abs(float(t.get("percentage") or 0))
-                if vol > 5_000_000:  # min 5M USDT / 24h
-                    scores.append((sym, vol * chg))
-
-            scores.sort(key=lambda x: x[1], reverse=True)
-            discovered = [s for s,_ in scores[:n]]
-            self.log.info(f"🔍 Auto-discovery: {len(discovered)} par — top: {discovered[:5]}")
-            return discovered
-        except Exception as e:
-            self.log.warning(f"discovery error: {e}")
-            return []
-
-    async def close_all(self):
-        for ex in list(self._pub_exchanges.values()) + list(self._prv_exchanges.values()):
-            with contextlib.suppress(Exception):
-                await ex.close()
+    async def close(self):
+        for ex in self.exs.values():
+            with contextlib.suppress(Exception): await ex.close()
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  TRADE EXECUTOR — wykonywanie zleceń
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  RISK MANAGER
+# ──────────────────────────────────────────────────────────────────────────────
 
-class TradeExecutor:
-    """
-    Odpowiada za składanie i zarządzanie zleceniami.
-    Retry logic, slippage kontrola, SL/TP auto-placement.
-    """
-
-    def __init__(self, bus: LiveDataBus, cfg: ATEConfig):
-        self.bus = bus; self.cfg = cfg
-        self.log = logging.getLogger("ATE·Executor")
-        self.dry_run = cfg.dry_run
-
-    def _compute_size(self, capital_usd: float, capital_pct: float,
-                      entry: float, sl: float) -> Tuple[float, float, float]:
-        """(n_contracts, allocated_usd, risk_usd)"""
-        alloc = capital_usd * capital_pct
-        notional = alloc * self.cfg.leverage
-        n = notional / (entry + 1e-10)
-        sl_dist = abs(entry - sl) / entry
-        risk = notional * sl_dist
-        return n, alloc, risk
-
-    async def open_position(self, signal: TradeSignal,
-                            capital_usd: float) -> Optional[Position]:
-        ex_id = signal.exchange
-        sym   = signal.symbol
-
-        n_contracts, alloc, risk_usd = self._compute_size(
-            capital_usd, signal.capital_pct,
-            signal.entry_price, signal.sl_price)
-
-        side = "buy" if signal.direction == Direction.LONG else "sell"
-
-        self.log.info(
-            f"[{ex_id}] 🟢 OPEN {signal.direction.value.upper()} {sym} │ "
-            f"conf={signal.confidence:.3f} │ size={n_contracts:.4f} │ "
-            f"entry={signal.entry_price:.4f} │ SL={signal.sl_price:.4f} │ "
-            f"TP={signal.tp_price:.4f} │ risk={risk_usd:.2f}$"
-        )
-
-        pos = Position(
-            exchange     = ex_id,
-            symbol       = sym,
-            direction    = signal.direction,
-            entry_price  = signal.entry_price,
-            sl_price     = signal.sl_price,
-            tp_price     = signal.tp_price,
-            size         = n_contracts,
-            notional     = n_contracts * signal.entry_price,
-            capital_used = alloc,
-            leverage     = self.cfg.leverage,
-            peak_price   = signal.entry_price,
-            valley_price = signal.entry_price,
-            signal_id    = signal.id,
-            confidence   = signal.confidence,
-        )
-
-        if self.dry_run:
-            self.log.info(f"[DRY RUN] Pozycja SYMULOWANA: {pos.id}")
-            pos.state = PositionState.OPEN
-            pos.order_id = f"dry_{pos.id}"
-            return pos
-
-        # ── LIVE ─────────────────────────────────────────────────────────────
-        ex = self.bus._prv_exchanges.get(ex_id)
-        if not ex:
-            self.log.error(f"[{ex_id}] Brak klucza API — nie można złożyć zlecenia")
-            return None
-
-        # 1. Ustaw dźwignię
-        await self.bus.set_leverage(ex_id, sym, self.cfg.leverage)
-
-        # 2. Wejście — market order z retry
-        entry_price = signal.entry_price
-        order_id    = None
-        for attempt in range(self.cfg.order_retry_attempts):
-            try:
-                order = await ex.create_order(
-                    sym, "market", side, n_contracts,
-                    params={"reduceOnly": False}
-                )
-                order_id    = str(order.get("id",""))
-                entry_price = float(order.get("average") or
-                                    order.get("price") or signal.entry_price)
-                self.log.info(f"[{ex_id}] ✅ Order filled: {order_id} @ {entry_price:.4f}")
-                break
-            except ccxt_async.InsufficientFunds:
-                self.log.error(f"[{ex_id}] INSUFFICIENT FUNDS — pomijam")
-                return None
-            except ccxt_async.InvalidOrder as e:
-                self.log.error(f"[{ex_id}] InvalidOrder: {e}")
-                return None
-            except Exception as e:
-                self.log.warning(f"[{ex_id}] Order attempt {attempt+1}: {e}")
-                if attempt < self.cfg.order_retry_attempts-1:
-                    await asyncio.sleep(self.cfg.order_retry_delay)
+class RM:
+    def __init__(self,cfg:Cfg):
+        self.cfg=cfg; self.dpnl=0.0; self.peak=0.0; self._dt=time.time()
+    def _day(self):
+        if time.time()-self._dt>=86400: self.dpnl=0.0; self._dt=time.time()
+    def circuit(self,cap):
+        self._day(); lim=cap*self.cfg.daily_loss
+        if self.dpnl<-lim: return False,f"Dzienny limit: {self.dpnl:.2f}$"
+        if self.peak>0:
+            dd=(self.peak-cap)/self.peak
+            if dd>self.cfg.max_dd: return False,f"DD {dd:.1%}"
+        self.peak=max(self.peak,cap); return True,"OK"
+    def can(self,positions,eid,sym):
+        a=[p for p in positions if p.state!=PS.CLOSED]
+        if len(a)>=self.cfg.max_pos: return False,"Max global"
+        if sum(1 for p in a if p.ex==eid)>=self.cfg.max_per_ex: return False,f"Max {eid}"
+        if any(p.sym==sym and p.ex==eid for p in a): return False,"Duplikat"
+        return True,"OK"
+    def size(self,conf):
+        lo,hi=self.cfg.confidence,self.cfg.conf_max
+        klo,khi=self.cfg.cap_min,self.cfg.cap_max
+        if conf<=lo: return 0.0
+        if conf>=hi: return khi
+        return round(klo+(conf-lo)/(hi-lo+1e-10)*(khi-klo),4)
+    def sl_tp(self,e,atr,d):
+        sd=atr*self.cfg.sl_atr; td=sd*self.cfg.tp_rr
+        return (e-sd,e+td) if d==D.LONG else (e+sd,e-td)
+    def trail(self,pos,price):
+        if pos.dir==D.LONG:
+            pos.peak=max(pos.peak,price)
+            if pos.peak-pos.entry>=(pos.entry-pos.sl)*self.cfg.trail_act:
+                ad=(pos.entry-pos.sl)/self.cfg.sl_atr; nt=pos.peak-ad*self.cfg.trail_atr
+                if pos.trail is None or nt>pos.trail: pos.trail=nt; pos.state=PS.TRAILING; return True
         else:
-            self.log.error(f"[{ex_id}] Nie udało się złożyć zlecenia po {self.cfg.order_retry_attempts} próbach")
-            return None
-
-        # Sprawdź poślizg
-        slip = abs(entry_price - signal.entry_price) / signal.entry_price
-        if slip > self.cfg.slippage_tolerance:
-            self.log.warning(f"[{ex_id}] Poślizg {slip:.4%} > tolerancja {self.cfg.slippage_tolerance:.4%}")
-
-        # Aktualizuj ceny SL/TP z faktycznym entry
-        sl_dist = abs(signal.entry_price - signal.sl_price)
-        tp_dist = abs(signal.tp_price - signal.entry_price)
-        if signal.direction == Direction.LONG:
-            sl = entry_price - sl_dist
-            tp = entry_price + tp_dist
+            pos.val=min(pos.val,price)
+            if pos.entry-pos.val>=(pos.sl-pos.entry)*self.cfg.trail_act:
+                ad=(pos.sl-pos.entry)/self.cfg.sl_atr; nt=pos.val+ad*self.cfg.trail_atr
+                if pos.trail is None or nt<pos.trail: pos.trail=nt; pos.state=PS.TRAILING; return True
+        return False
+    def should_close(self,pos,price):
+        if pos.dir==D.LONG:
+            if price<=pos.sl: return True,"SL"
+            if price>=pos.tp: return True,"TP"
+            if pos.trail and price<=pos.trail: return True,"TRAIL"
         else:
-            sl = entry_price + sl_dist
-            tp = entry_price - tp_dist
-
-        # 3. SL order
-        sl_side = "sell" if signal.direction == Direction.LONG else "buy"
-        for _ in range(2):
-            try:
-                await ex.create_order(sym, "stop_market", sl_side, n_contracts,
-                                       params={"stopPrice": sl, "reduceOnly": True})
-                break
-            except Exception as e:
-                self.log.warning(f"[{ex_id}] SL order: {e}")
-                await asyncio.sleep(0.5)
-
-        # 4. TP order
-        for _ in range(2):
-            try:
-                await ex.create_order(sym, "take_profit_market", sl_side, n_contracts,
-                                       params={"stopPrice": tp, "reduceOnly": True})
-                break
-            except Exception as e:
-                self.log.warning(f"[{ex_id}] TP order: {e}")
-                await asyncio.sleep(0.5)
-
-        pos.entry_price  = entry_price
-        pos.sl_price     = sl
-        pos.tp_price     = tp
-        pos.state        = PositionState.OPEN
-        pos.order_id     = order_id or ""
-        pos.peak_price   = entry_price
-        pos.valley_price = entry_price
-        return pos
-
-    async def close_position(self, pos: Position, reason: str,
-                              current_price: float) -> float:
-        """Zamyka pozycję i zwraca zrealizowany PnL w USD."""
-        if pos.direction == Direction.LONG:
-            pnl_pct = (current_price - pos.entry_price) / pos.entry_price
-        else:
-            pnl_pct = (pos.entry_price - current_price) / pos.entry_price
-
-        pnl_usd = pos.capital_used * pnl_pct * pos.leverage
-        pos.realized_pnl = pnl_usd
-        pos.close_price  = current_price
-        pos.close_time   = int(time.time()*1000)
-        pos.close_reason = reason
-        pos.state        = PositionState.CLOSED
-
-        emoji = "✅" if pnl_usd > 0 else "🔴"
-        self.log.info(
-            f"[{pos.exchange}] {emoji} CLOSE {pos.symbol} │ "
-            f"{reason} │ entry={pos.entry_price:.4f} exit={current_price:.4f} │ "
-            f"PnL={pnl_usd:+.2f}$ ({pnl_pct*100:+.2f}% × {pos.leverage}x)"
-        )
-
-        if not self.dry_run:
-            ex = self.bus._prv_exchanges.get(pos.exchange)
-            if ex:
-                side = "sell" if pos.direction == Direction.LONG else "buy"
-                for attempt in range(self.cfg.order_retry_attempts):
-                    try:
-                        await ex.create_order(
-                            pos.symbol, "market", side, pos.size,
-                            params={"reduceOnly": True}
-                        )
-                        break
-                    except Exception as e:
-                        self.log.warning(f"[{pos.exchange}] Close attempt {attempt+1}: {e}")
-                        await asyncio.sleep(self.cfg.order_retry_delay)
-
-        return pnl_usd
+            if price>=pos.sl: return True,"SL"
+            if price<=pos.tp: return True,"TP"
+            if pos.trail and price>=pos.trail: return True,"TRAIL"
+        return False,""
+    def reg(self,pnl): self.dpnl+=pnl
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  RISK GATE — portfolio guard i zarządzanie ryzykiem
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  DATABASE
+# ──────────────────────────────────────────────────────────────────────────────
 
-class RiskGate:
-    """
-    Wszystkie kontrole ryzyka przed otwarciem pozycji:
-    - Portfolio limits (max pozycji, per giełda, korelacja)
-    - Daily loss limit
-    - Circuit breaker (max drawdown)
-    - Position sizer (Kelly-weighted)
-    """
-
-    def __init__(self, cfg: ATEConfig):
-        self.cfg = cfg
-        self.daily_pnl:    float = 0.0
-        self.peak_capital: float = 0.0
-        self._day_start:   float = time.time()
-        self.log = logging.getLogger("ATE·RiskGate")
-
-    def _reset_daily_if_needed(self):
-        if time.time() - self._day_start >= 86400:
-            self.daily_pnl = 0.0
-            self._day_start = time.time()
-
-    def check_circuit_breakers(self, capital: float) -> Tuple[bool, str]:
-        """Zwraca (can_trade, reason). False = blokada."""
-        self._reset_daily_if_needed()
-
-        # Dzienny limit strat
-        daily_limit = capital * self.cfg.max_daily_loss_pct
-        if self.daily_pnl < -daily_limit:
-            return False, f"Dzienny limit strat {self.daily_pnl:.2f}$ ≤ -{daily_limit:.2f}$"
-
-        # Max drawdown
-        if self.peak_capital > 0:
-            dd = (self.peak_capital - capital) / self.peak_capital
-            if dd > self.cfg.max_drawdown_pct:
-                return False, f"Circuit Breaker: DD {dd:.1%} > limit {self.cfg.max_drawdown_pct:.1%}"
-
-        self.peak_capital = max(self.peak_capital, capital)
-        return True, "OK"
-
-    def can_open(self, signal: TradeSignal,
-                  positions: List[Position]) -> Tuple[bool, str]:
-        """Sprawdza czy można otworzyć nową pozycję."""
-        active = [p for p in positions if p.state in
-                  {PositionState.OPEN, PositionState.TRAILING, PositionState.PENDING}]
-
-        # Max globalne
-        if len(active) >= self.cfg.max_positions:
-            return False, f"Max pozycji ({self.cfg.max_positions})"
-
-        # Max per giełda
-        ex_cnt = sum(1 for p in active if p.exchange == signal.exchange)
-        if ex_cnt >= self.cfg.max_positions_per_ex:
-            return False, f"Max pozycji na {signal.exchange} ({self.cfg.max_positions_per_ex})"
-
-        # Duplikat
-        dupes = [p for p in active if p.symbol == signal.symbol
-                 and p.exchange == signal.exchange]
-        if len(dupes) >= self.cfg.max_positions_per_symbol:
-            return False, f"Duplikat {signal.symbol} na {signal.exchange}"
-
-        # Korelacja
-        open_syms = {p.symbol for p in active}
-        for grp in self.cfg.correlation_groups:
-            if signal.symbol in grp:
-                overlap = open_syms & grp
-                if len(overlap) >= self.cfg.max_per_corr_group:
-                    return False, f"Korelacja: {overlap}"
-
-        return True, "OK"
-
-    def size_position(self, confidence: float) -> float:
-        """Liniowe mapowanie confidence → % kapitału."""
-        lo_c = self.cfg.confidence_threshold
-        hi_c = self.cfg.confidence_max
-        lo_k = self.cfg.capital_min_pct
-        hi_k = self.cfg.capital_max_pct
-        if confidence <= lo_c: return 0.0
-        if confidence >= hi_c: return hi_k
-        ratio = (confidence - lo_c) / (hi_c - lo_c)
-        return lo_k + ratio * (hi_k - lo_k)
-
-    def compute_sl_tp(self, entry: float, atr: float,
-                       direction: Direction) -> Tuple[float, float]:
-        sl_dist = atr * self.cfg.sl_atr_mult
-        tp_dist = sl_dist * self.cfg.tp_rr
-        if direction == Direction.LONG:
-            return entry - sl_dist, entry + tp_dist
-        return entry + sl_dist, entry - tp_dist
-
-    def update_trailing(self, pos: Position, current_price: float) -> Optional[float]:
-        """Aktualizuje trailing stop. Zwraca nowy trailing_stop lub None."""
-        if pos.direction == Direction.LONG:
-            pos.peak_price = max(pos.peak_price, current_price)
-            profit = pos.peak_price - pos.entry_price
-            sl_dist = pos.entry_price - pos.sl_price
-            if profit >= sl_dist * self.cfg.trailing_activation:
-                atr_dist = sl_dist / self.cfg.sl_atr_mult
-                new_trail = pos.peak_price - atr_dist * self.cfg.trailing_atr_mult
-                if pos.trailing_stop is None or new_trail > pos.trailing_stop:
-                    pos.trailing_stop = new_trail
-                    pos.state = PositionState.TRAILING
-                    return new_trail
-        else:
-            pos.valley_price = min(pos.valley_price, current_price)
-            profit = pos.entry_price - pos.valley_price
-            sl_dist = pos.sl_price - pos.entry_price
-            if profit >= sl_dist * self.cfg.trailing_activation:
-                atr_dist = sl_dist / self.cfg.sl_atr_mult
-                new_trail = pos.valley_price + atr_dist * self.cfg.trailing_atr_mult
-                if pos.trailing_stop is None or new_trail < pos.trailing_stop:
-                    pos.trailing_stop = new_trail
-                    pos.state = PositionState.TRAILING
-                    return new_trail
-        return None
-
-    def should_close(self, pos: Position, price: float) -> Tuple[bool, str]:
-        if pos.direction == Direction.LONG:
-            if price <= pos.sl_price: return True, "SL_HIT"
-            if price >= pos.tp_price: return True, "TP_HIT"
-            if pos.trailing_stop and price <= pos.trailing_stop: return True, "TRAILING"
-        else:
-            if price >= pos.sl_price: return True, "SL_HIT"
-            if price <= pos.tp_price: return True, "TP_HIT"
-            if pos.trailing_stop and price >= pos.trailing_stop: return True, "TRAILING"
-        return False, ""
-
-    def register_pnl(self, pnl: float):
-        self.daily_pnl += pnl
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-#  PERSISTENCE — SQLite
-# ══════════════════════════════════════════════════════════════════════════════
-
-class ATEDatabase:
-    def __init__(self, path: str):
-        self.conn = sqlite3.connect(path, check_same_thread=False)
-        self._init()
-
-    def _init(self):
-        self.conn.executescript("""
+class DB:
+    def __init__(self,path):
+        self.c=sqlite3.connect(path,check_same_thread=False)
+        self.c.executescript("""
         CREATE TABLE IF NOT EXISTS positions (
-            id TEXT PRIMARY KEY, exchange TEXT, symbol TEXT,
-            direction TEXT, entry_price REAL, sl_price REAL, tp_price REAL,
-            trailing_stop REAL, size REAL, notional REAL, capital_used REAL,
-            leverage INT, state TEXT, unrealized_pnl REAL, realized_pnl REAL,
-            open_time INT, close_time INT, close_price REAL, close_reason TEXT,
-            signal_id TEXT, confidence REAL, order_id TEXT
-        );
+            id TEXT PRIMARY KEY,ex TEXT,sym TEXT,dir TEXT,
+            entry REAL,sl REAL,tp REAL,size REAL,alloc REAL,lev INT,
+            state TEXT,upnl REAL,rpnl REAL,ots INT,cts INT,cp REAL,why TEXT);
         CREATE TABLE IF NOT EXISTS signals (
-            id TEXT PRIMARY KEY, exchange TEXT, symbol TEXT, direction TEXT,
-            confidence REAL, entry REAL, sl REAL, tp REAL, atr REAL,
-            capital_pct REAL, ts INT, result TEXT DEFAULT 'pending'
-        );
-        CREATE TABLE IF NOT EXISTS scan_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ts INT, exchange TEXT, symbol TEXT, confidence REAL,
-            direction TEXT, action TEXT
-        );
-        CREATE TABLE IF NOT EXISTS metrics_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ts INT, equity REAL, daily_pnl REAL, open_positions INT,
-            total_trades INT, win_rate REAL
-        );
-        """)
-        self.conn.commit()
-
-    def save_position(self, p: Position):
-        self.conn.execute("""INSERT OR REPLACE INTO positions VALUES
-            (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
-            p.id, p.exchange, p.symbol, p.direction.value,
-            p.entry_price, p.sl_price, p.tp_price, p.trailing_stop,
-            p.size, p.notional, p.capital_used, p.leverage, p.state.value,
-            p.unrealized_pnl, p.realized_pnl, p.open_time, p.close_time,
-            p.close_price, p.close_reason, p.signal_id, p.confidence, p.order_id
-        ))
-        self.conn.commit()
-
-    def log_signal(self, s: TradeSignal, action: str):
-        self.conn.execute("""INSERT OR REPLACE INTO signals VALUES
-            (?,?,?,?,?,?,?,?,?,?,?,?)""", (
-            s.id, s.exchange, s.symbol, s.direction.value,
-            s.confidence, s.entry_price, s.sl_price, s.tp_price,
-            s.atr, s.capital_pct, s.ts, action
-        ))
-        self.conn.execute("""INSERT INTO scan_log (ts,exchange,symbol,confidence,direction,action)
-            VALUES (?,?,?,?,?,?)""",
-            (s.ts, s.exchange, s.symbol, s.confidence, s.direction.value, action))
-        self.conn.commit()
-
-    def log_metrics(self, equity, daily_pnl, n_open, n_trades, win_rate):
-        self.conn.execute(
-            "INSERT INTO metrics_log (ts,equity,daily_pnl,open_positions,total_trades,win_rate) "
-            "VALUES (?,?,?,?,?,?)",
-            (int(time.time()*1000), equity, daily_pnl, n_open, n_trades, win_rate)
-        )
-        self.conn.commit()
-
-    def load_open_positions(self) -> List[dict]:
-        cur = self.conn.execute(
-            "SELECT * FROM positions WHERE state NOT IN ('closed','error')")
-        cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+            id TEXT PRIMARY KEY,ex TEXT,sym TEXT,dir TEXT,
+            conf REAL,entry REAL,sl REAL,tp REAL,ts INT,action TEXT,why TEXT);
+        CREATE TABLE IF NOT EXISTS metrics (
+            ts INT,n_ex INT,n_sym INT,ohlcv_r INT,
+            n_open INT,pnl REAL,dpnl REAL,sigs INT,scans INT);
+        """); self.c.commit()
+    def pos(self,p):
+        self.c.execute("INSERT OR REPLACE INTO positions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (p.id,p.ex,p.sym,p.dir.value,p.entry,p.sl,p.tp,p.size,p.alloc,p.lev,
+             p.state.value,p.upnl,p.rpnl,p.ots,p.cts,p.cp,p.why)); self.c.commit()
+    def sig(self,s,action):
+        self.c.execute("INSERT OR REPLACE INTO signals VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (s.id,s.ex,s.sym,s.dir.value,s.conf,s.entry,s.sl,s.tp,s.ts,action,s.why)); self.c.commit()
+    def met(self,**kw):
+        self.c.execute("INSERT INTO metrics VALUES (?,?,?,?,?,?,?,?,?)",
+            (int(time.time()*1000),kw.get("n_ex",0),kw.get("n_sym",0),kw.get("ohlcv_r",0),
+             kw.get("n_open",0),kw.get("pnl",0),kw.get("dpnl",0),
+             kw.get("sigs",0),kw.get("scans",0))); self.c.commit()
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  CONSOLE RENDERER — live status w terminalu
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  KONSOLA
+# ──────────────────────────────────────────────────────────────────────────────
 
-class ConsoleRenderer:
-    """Renderuje live status w terminalu z ANSI colors."""
+def render_console(eng):
+    C="\033[96m"; G="\033[92m"; Y="\033[93m"; R="\033[91m"
+    D="\033[2m";  B="\033[1m";  W="\033[97m"; GD="\033[33m"; RS="\033[0m"
+    m=eng.m; pos=eng.positions
+    active=[p for p in pos if p.state!=PS.CLOSED]
+    closed=[p for p in pos if p.state==PS.CLOSED]
+    wins=sum(1 for p in closed if p.rpnl>0); wr=wins/len(closed) if closed else 0
+    ut=time.time()-m.start; uh,um,us=int(ut//3600),int((ut%3600)//60),int(ut%60)
+    nok=sum(1 for h in eng.dl.health.values() if h.st==ES.OK)
+    ntot=len(eng.dl.health); nsym=len(eng.watchlist); nr=eng.dl.ohlcv_count()
 
-    CYAN  = "\033[96m"; GOLD  = "\033[33m"; GREEN = "\033[92m"
-    RED   = "\033[91m"; DIM   = "\033[2m";  BOLD  = "\033[1m"
-    RESET = "\033[0m";  WHITE = "\033[97m"
+    mode=f"{R}{B}⚡ LIVE{RS}" if not eng.cfg.dry_run else f"{Y}◎ DRY RUN{RS}"
+    exc=G if nok==ntot else Y if nok>0 else R
 
-    def render(self, engine: "AutonomousTradingEngine"):
-        m = engine.metrics
-        positions = engine.positions
-        active = [p for p in positions if p.state not in
-                  {PositionState.CLOSED, PositionState.ERROR}]
-        closed = [p for p in positions if p.state == PositionState.CLOSED]
-        wins   = [p for p in closed if p.realized_pnl > 0]
-        wr     = len(wins)/len(closed) if closed else 0
+    # Status danych
+    pct=nr/max(nsym,1)*100
+    bar=int(pct/5); dbar="█"*bar+"░"*(20-bar)
+    if nr==0:    ds=f"{Y}⏳ Pobieranie świec... [{dbar}] {nr}/{nsym}{RS}"
+    elif nr<nsym:ds=f"{Y}📊 Świece [{dbar}] {nr}/{nsym}{RS}"
+    else:        ds=f"{G}📊 Świece [{dbar}] {nr}/{nsym} ✓{RS}"
 
-        uptime_s = time.time() - m.start_time
-        uptime_str = f"{int(uptime_s//3600):02d}:{int((uptime_s%3600)//60):02d}:{int(uptime_s%60):02d}"
+    # Ostatni sygnał / następny skan
+    if m.last_sig_ts>0:
+        age=int(time.time()-m.last_sig_ts)
+        ls=f"{G}{m.last_sig_sym} ({age}s temu){RS}"
+    else:
+        ns=max(0,m.next_scan-time.time())
+        ls=f"{Y}następny skan za {ns:.0f}s{RS}"
 
-        C = self
-        mode_str = (f"{C.RED}⚡ LIVE TRADING{C.RESET}" if not engine.cfg.dry_run
-                    else f"{C.GOLD}◎ DRY RUN{C.RESET}")
+    print(f"\n{C}{B}{'═'*76}{RS}")
+    print(f"  {W}{B}NEXUS PRIME — AUTONOMOUS TRADING ENGINE{RS}  {mode}  {D}⏱ {uh:02d}:{um:02d}:{us:02d}{RS}")
+    print(f"{C}{'─'*76}{RS}")
+    print(f"  Giełdy: {exc}{nok}/{ntot}{RS}  │  {ds}")
+    print(f"{D}{'─'*76}{RS}")
+    print(f"  Sygnały: {W}{m.sigs}{RS} gen  │  Przeszły: {G}{m.pass_}{RS}  │  "
+          f"Blok: {D}{m.block}{RS}  │  Skany: {m.scans}  │  {ls}")
+    print(f"  Transakcje: {W}{m.opens}{RS} otwarto  │  {G}{m.closes}{RS} zamknięto  │  "
+          f"TP:{G}{m.tp}{RS} SL:{R}{m.sl}{RS} Trail:{m.trail}  │  "
+          f"WR:{G if wr>=0.5 else R}{wr:.1%}{RS}")
+    dp=G if eng.rm.dpnl>=0 else R; tp=G if m.pnl>=0 else R
+    cap=eng.cfg.virtual_capital+m.pnl
+    unr=sum(p.upnl for p in active); uc=G if unr>=0 else R
+    print(f"  Dzienny PnL: {dp}{eng.rm.dpnl:+.2f}${RS}  │  "
+          f"Total: {tp}{m.pnl:+.2f}${RS}  │  "
+          f"Unrealized: {uc}{unr:+.2f}${RS}  │  "
+          f"Kapital: {W}{cap:.2f}${RS}")
+    print(f"  Pozycje: {C}{len(active)}/{eng.cfg.max_pos}{RS}  │  "
+          f"Bledy: {R if m.errors>0 else D}{m.errors}{RS}")
 
-        print(f"\n{C.CYAN}{C.BOLD}{'═'*76}{C.RESET}")
-        print(f"  {C.WHITE}{C.BOLD}NEXUS PRIME — AUTONOMOUS TRADING ENGINE{C.RESET}  "
-              f"{mode_str}  │  ⏱ {uptime_str}")
-        print(f"{C.CYAN}{'─'*76}{C.RESET}")
+    if active:
+        print(f"\n  {D}{'Ex':<12} {'Symbol':<22} {'Dir':>5} {'Entry':>10} "
+              f"{'Curr':>10} {'PnL':>9} {'State'}{RS}")
+        for p in active[:5]:
+            pr,_=eng.dl.price(p.sym); pr=pr if pr>0 else p.entry
+            pnl=(pr-p.entry)/p.entry*p.alloc*p.lev if p.dir==D.LONG else (p.entry-pr)/p.entry*p.alloc*p.lev
+            pc=G if pnl>=0 else R; dc=G if p.dir==D.LONG else R; tl="📍" if p.trail else ""
+            print(f"  {p.ex:<12} {p.sym:<22} {dc}{p.dir.value.upper():>5}{RS} "
+                  f"{p.entry:>10.4f} {pr:>10.4f} {pc}{pnl:>+9.2f}${RS} {p.state.value}{tl}")
 
-        # Giełdy
-        healthy_ex = sum(1 for h in engine.bus.health.values()
-                         if h.status == ExchangeStatus.HEALTHY)
-        total_ex   = len(engine.bus.health)
-        health_color = C.GREEN if healthy_ex==total_ex else C.GOLD if healthy_ex>0 else C.RED
-        print(f"  Giełdy: {health_color}{healthy_ex}/{total_ex} online{C.RESET}  │  "
-              f"Symbole: {C.CYAN}{len(engine.watchlist)}{C.RESET}  │  "
-              f"Ticki: {m.ticks_processed:,}  │  "
-              f"Błędy: {C.RED if m.errors_total>0 else C.DIM}{m.errors_total}{C.RESET}")
-
-        print(f"{C.DIM}{'─'*76}{C.RESET}")
-
-        # Sygnały
-        print(f"  Sygnały dziś: {C.WHITE}{m.total_signals}{C.RESET}  │  "
-              f"Przeszły gate: {C.GREEN}{m.signals_passed}{C.RESET}  │  "
-              f"Zablokowane: {C.DIM}{m.signals_blocked}{C.RESET}")
-
-        # Transakcje
-        tp_c = C.GREEN if m.trades_tp > 0 else C.DIM
-        sl_c = C.RED   if m.trades_sl > 0 else C.DIM
-        print(f"  Transakcje: {C.WHITE}{m.trades_opened}{C.RESET} otwarto │ "
-              f"{C.GREEN}{m.trades_closed}{C.RESET} zamknięto │ "
-              f"TP: {tp_c}{m.trades_tp}{C.RESET} │ "
-              f"SL: {sl_c}{m.trades_sl}{C.RESET} │ "
-              f"Trail: {m.trades_trail} │ "
-              f"WR: {C.GREEN if wr>=0.5 else C.RED}{wr:.1%}{C.RESET}")
-
-        # PnL
-        dpnl_c = C.GREEN if m.daily_pnl >= 0 else C.RED
-        tpnl_c = C.GREEN if m.total_pnl  >= 0 else C.RED
-        print(f"  PnL dziś: {dpnl_c}{m.daily_pnl:+.2f}${C.RESET}  │  "
-              f"Total PnL: {tpnl_c}{m.total_pnl:+.2f}${C.RESET}  │  "
-              f"Pozycje: {C.CYAN}{len(active)}/{engine.cfg.max_positions}{C.RESET}")
-
-        # Aktywne pozycje
-        if active:
-            print(f"\n{C.DIM}{'─'*76}{C.RESET}")
-            print(f"  {'Exchange':<12} {'Symbol':<20} {'Dir':>5} {'Entry':>10} "
-                  f"{'Price':>10} {'PnL$':>9} {'State':<10}")
-            print(f"  {C.DIM}{'─'*72}{C.RESET}")
-            for pos in active[:8]:
-                price, _ = engine.bus.get_aggregate_price(pos.symbol)
-                if pos.direction == Direction.LONG:
-                    pnl = (price-pos.entry_price)/pos.entry_price*pos.capital_used*pos.leverage
-                else:
-                    pnl = (pos.entry_price-price)/pos.entry_price*pos.capital_used*pos.leverage
-                pnl_c = C.GREEN if pnl>=0 else C.RED
-                dir_c = C.GREEN if pos.direction==Direction.LONG else C.RED
-                trail = "📍" if pos.trailing_stop else ""
-                print(f"  {pos.exchange:<12} {pos.symbol:<20} "
-                      f"{dir_c}{pos.direction.value.upper():>5}{C.RESET} "
-                      f"{pos.entry_price:>10.4f} {price:>10.4f} "
-                      f"{pnl_c}{pnl:>+9.2f}{C.RESET} {pos.state.value:<9}{trail}")
-
-        print(f"{C.CYAN}{C.BOLD}{'═'*76}{C.RESET}\n")
+    print(f"\n  {D}GIEŁDY:{RS}")
+    for eid,h in list(eng.dl.health.items())[:8]:
+        sc=G if h.st==ES.OK else Y if h.st==ES.DEGRADED else R
+        bf=f" [bf {h.bf-time.time():.0f}s]" if h.bf>time.time() else ""
+        print(f"  {D}│{RS} {sc}{eid:<16}{RS} {h.st.value:<9} "
+              f"{h.nm:>5} par  {h.lat:>7.0f}ms{bf}")
+    print(f"{C}{B}{'═'*76}{RS}\n")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  GŁÓWNY SILNIK — AUTONOMOUS TRADING ENGINE
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
+#  SILNIK GŁÓWNY
+# ──────────────────────────────────────────────────────────────────────────────
 
-class AutonomousTradingEngine:
-    """
-    Główny orchestrator — 8 równoległych pętli async.
+class ATE:
+    def __init__(self,cfg:Cfg=None):
+        self.cfg=cfg or Cfg()
+        self.dl=DL(self.cfg); self.rm=RM(self.cfg); self.db=DB(self.cfg.db_path)
+        self.m=M(); self.log=logging.getLogger("ATE")
+        self.positions:List[Pos]=[]; self.watchlist=list(self.cfg.watchlist)
+        self._run=False; self._tasks=[]; self._lock=asyncio.Lock()
+        self._dedup:Dict[str,float]={}
 
-    ① _loop_tick_poll       — co ~12s: odświeżanie tickerów ze wszystkich giełd
-    ② _loop_signal_scan     — co 15min: pełna analiza 7-warstwowa per symbol×exchange
-    ③ _loop_position_monitor — co 30s: SL/TP/trailing monitoring aktywnych pozycji
-    ④ _loop_ohlcv_refresh   — co 5min: aktualizacja cache świec
-    ⑤ _loop_discovery       — co 1h: odkrywanie nowych opłacalnych par
-    ⑥ _loop_health          — co 60s: reconnect i health check giełd
-    ⑦ _loop_console         — co 30s: render status w terminalu
-    ⑧ _loop_persistence     — co 60s: zapis metryk do SQLite
-    """
-
-    def __init__(self, cfg: ATEConfig = None):
-        self.cfg      = cfg or ATEConfig()
-        self.bus      = LiveDataBus(self.cfg)
-        self.executor = TradeExecutor(self.bus, self.cfg)
-        self.risk     = RiskGate(self.cfg)
-        self.db       = ATEDatabase(self.cfg.db_path)
-        self.renderer = ConsoleRenderer()
-        self.metrics  = EngineMetrics()
-        self.log      = logging.getLogger("ATE·CORE")
-
-        # State
-        self.positions: List[Position] = []
-        self.watchlist:  List[str]     = list(self.cfg.watchlist)
-        self._running:   bool          = False
-        self._tasks:     List          = []
-
-        # OHLCV buffers per symbol×exchange×tf
-        self._candles: Dict[str, Dict[str, Dict[str, List[Candle]]]] = \
-            defaultdict(lambda: defaultdict(dict))
-        # Ostatnie sygnały (dedup)
-        self._recent_signals: deque = deque(maxlen=500)
-        # Lock dla pozycji
-        self._pos_lock = asyncio.Lock()
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ①  TICK POLL — odświeżanie cen ze wszystkich giełd
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_tick_poll(self):
-        log = logging.getLogger("ATE·TickPoll")
-        log.info("① TickPoll loop START")
-        while self._running:
-            t0 = time.time()
+    # ── LOOP 1: Ticki ─────────────────────────────────────────────────────────
+    async def _ticks(self):
+        self.log.info("① Ticks START")
+        while self._run:
+            t0=time.time()
             try:
-                # Pobierz ticki dla wszystkich symboli równolegle
-                tasks = [self.bus.fetch_ticker_all(sym) for sym in self.watchlist]
-                await asyncio.gather(*tasks, return_exceptions=True)
-                self.metrics.ticks_processed += len(self.watchlist)
+                await asyncio.gather(*[self.dl.tickers_all(s) for s in self.watchlist],
+                                     return_exceptions=True)
+                self.m.ticks+=len(self.watchlist)
+                # Funding dla top 6
+                for sym in self.watchlist[:6]:
+                    for eid in ["binanceusdm","bybit"]:
+                        if eid in self.dl.exs and self.dl._ok(eid):
+                            fr=await self.dl.funding(eid,sym)
+                            self.dl._funding[sym][eid]=fr
+            except Exception as e: self.m.errors+=1; self.log.error(f"Ticks: {e}")
+            await asyncio.sleep(max(0,self.cfg.tick_iv-(time.time()-t0)))
 
-                # Pobierz funding dla aktywnych futures
-                for sym in self.watchlist[:12]:  # top 12
-                    for ex_id in ["binanceusdm","bybit","okx"]:
-                        if ex_id in self.bus._pub_exchanges:
-                            fr = await self.bus.fetch_funding(ex_id, sym)
-                            self.bus._funding[sym][ex_id] = fr
-                            oi = await self.bus.fetch_oi(ex_id, sym)
-                            if oi > 0:
-                                self.bus._oi_hist[sym].append(
-                                    (int(time.time()*1000), oi))
-
-            except Exception as e:
-                log.error(f"Tick poll error: {e}")
-                self.metrics.errors_total += 1
-
-            elapsed = time.time() - t0
-            await asyncio.sleep(max(0, self.cfg.tick_poll_interval - elapsed))
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ②  SIGNAL SCAN — 7-warstwowa analiza sygnałów
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_signal_scan(self):
-        log = logging.getLogger("ATE·SignalScan")
-        log.info("② SignalScan loop START")
-        await asyncio.sleep(30)  # poczekaj na pierwsze ticki
-
-        while self._running:
-            t0 = time.time()
-            try:
-                await self._run_full_scan()
-            except Exception as e:
-                log.error(f"Signal scan error: {e}\n{traceback.format_exc()}")
-                self.metrics.errors_total += 1
-
-            elapsed = time.time() - t0
-            log.debug(f"Signal scan: {elapsed:.1f}s")
-            await asyncio.sleep(max(0, self.cfg.signal_scan_interval - elapsed))
-
-    async def _run_full_scan(self):
-        """Pełny scan — analizuje każdy symbol na każdej aktywnej giełdzie."""
-        log = logging.getLogger("ATE·SignalScan")
-        signals: List[TradeSignal] = []
-
-        # Zbuduj listę (exchange, symbol) do analizy
-        pairs = []
-        for sym in self.watchlist:
-            for ex_id in self.bus._prv_exchanges:   # tylko giełdy z kluczem API
-                if self.bus._is_healthy(ex_id):
-                    pairs.append((ex_id, sym))
-
-        log.info(f"🔍 Skan: {len(pairs)} par (exchange×symbol)")
-
-        # Analizuj równolegle w grupach po 10 (throttle)
-        chunk_size = 10
-        for i in range(0, len(pairs), chunk_size):
-            chunk = pairs[i:i+chunk_size]
-            results = await asyncio.gather(
-                *[self._analyze_pair(ex_id, sym) for ex_id, sym in chunk],
-                return_exceptions=True
-            )
-            for r in results:
-                if isinstance(r, TradeSignal):
-                    signals.append(r)
-            await asyncio.sleep(0.1)  # micro-throttle
-
-        # Sortuj od najwyższego confidence
-        signals.sort(key=lambda s: s.confidence, reverse=True)
-        self.metrics.total_signals += len(signals)
-
-        log.info(f"📊 Sygnały: {len(signals)} kandydatów z {len(self.watchlist)} symboli")
-
-        # Spróbuj wejść w każdy (walidacja przez RiskGate)
-        for sig in signals:
-            await self._try_enter(sig)
-            await asyncio.sleep(0.05)
-
-    async def _analyze_pair(self, ex_id: str, symbol: str) -> Optional[TradeSignal]:
-        """Analizuje jeden symbol na jednej giełdzie."""
-        try:
-            # Pobierz świece dla wszystkich TF równolegle
-            c1h, c4h, c1d = await asyncio.gather(
-                self.bus.fetch_ohlcv(ex_id, symbol, self.cfg.tf_entry,    self.cfg.ohlcv_limit),
-                self.bus.fetch_ohlcv(ex_id, symbol, self.cfg.tf_primary,  self.cfg.ohlcv_limit),
-                self.bus.fetch_ohlcv(ex_id, symbol, self.cfg.tf_confirmation, 200),
-            )
-
-            if len(c4h) < 60:
-                return None  # za mało danych
-
-            # Zbuforuj
-            self._candles[symbol][ex_id]["1h"] = c1h
-            self._candles[symbol][ex_id]["4h"] = c4h
-            self._candles[symbol][ex_id]["1d"] = c1d
-
-            # Funding + OI
-            funding  = self.bus.get_aggregate_funding(symbol)
-            oi_delta = self.bus.get_oi_delta(symbol)
-
-            # Ensemble scoring
-            confidence, direction, layers = EnsembleEngine.compute(
-                c1h, c4h, c1d, funding, oi_delta, self.cfg
-            )
-
-            self.db.log_signal(TradeSignal(
-                exchange=ex_id, symbol=symbol, direction=direction,
-                confidence=confidence
-            ), "SCAN")
-
-            if direction == Direction.FLAT:
-                return None
-            if confidence < self.cfg.confidence_threshold:
-                return None
-
-            # Dedup — nie generuj tego samego sygnału dwa razy w krótkim czasie
-            dedup_key = f"{ex_id}:{symbol}:{direction.value}"
-            if dedup_key in self._recent_signals:
-                return None
-            self._recent_signals.append(dedup_key)
-
-            # Oblicz ATR → SL/TP
-            c4h_arr = c4h[-30:]
-            h_arr = np.array([c.high  for c in c4h_arr])
-            l_arr = np.array([c.low   for c in c4h_arr])
-            c_arr = np.array([c.close for c in c4h_arr])
-            atr_arr = TA.atr(h_arr, l_arr, c_arr, 14)
-            atr = float(atr_arr[-1]) if not np.isnan(atr_arr[-1]) else c_arr[-1]*0.02
-
-            price, n_ex = self.bus.get_aggregate_price(symbol)
-            if price <= 0:
-                price = c4h[-1].close  # fallback
-
-            sl, tp = self.risk.compute_sl_tp(price, atr, direction)
-            capital_pct = self.risk.size_position(confidence)
-
-            strength = (SignalStrength.STRONG if confidence >= 0.93
-                        else SignalStrength.NORMAL)
-
-            sig = TradeSignal(
-                exchange    = ex_id,
-                symbol      = symbol,
-                direction   = direction,
-                confidence  = confidence,
-                strength    = strength,
-                entry_price = price,
-                sl_price    = sl,
-                tp_price    = tp,
-                atr         = atr,
-                capital_pct = capital_pct,
-                layers      = layers,
-            )
-
-            log = logging.getLogger("ATE·SignalScan")
-            log.info(
-                f"✨ SIGNAL │ {ex_id} │ {symbol} │ {direction.value.upper()} │ "
-                f"conf={confidence:.3f} │ capital={capital_pct:.1%} │ "
-                f"RR={self.cfg.tp_rr:.1f}:1"
-            )
-            return sig
-
-        except Exception as e:
-            logging.getLogger("ATE·SignalScan").debug(f"[{ex_id}] {symbol}: {e}")
-            self.metrics.errors_total += 1
-            return None
-
-    async def _try_enter(self, signal: TradeSignal):
-        """Próbuje otworzyć pozycję po przejściu przez wszystkie gate'y."""
-        ex_id = signal.exchange
-
-        async with self._pos_lock:
-            # 1. Circuit breakers
-            # Pobierz balance
-            capital = await self.bus.fetch_balance(ex_id)
-            if capital <= 0:
-                if self.cfg.dry_run:
-                    capital = 10_000.0   # DRY RUN: symuluj 10k
-                else:
-                    self.log.warning(f"[{ex_id}] Brak balance — pomijam")
-                    self.metrics.signals_blocked += 1
-                    return
-
-            ok, reason = self.risk.check_circuit_breakers(capital)
-            if not ok:
-                self.log.warning(f"🔴 Circuit Breaker: {reason}")
-                self.metrics.signals_blocked += 1
-                return
-
-            # 2. Portfolio guard
-            ok, reason = self.risk.can_open(signal, self.positions)
-            if not ok:
-                self.log.debug(f"Portfolio guard: {reason}")
-                self.metrics.signals_blocked += 1
-                return
-
-            self.metrics.signals_passed += 1
-
-            # 3. Wykonaj zlecenie
-            pos = await self.executor.open_position(signal, capital)
-            if pos:
-                self.positions.append(pos)
-                self.db.save_position(pos)
-                self.db.log_signal(signal, "EXECUTED")
-                self.metrics.trades_opened += 1
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ③  POSITION MONITOR — śledzenie i zamykanie pozycji
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_position_monitor(self):
-        log = logging.getLogger("ATE·Monitor")
-        log.info("③ PositionMonitor loop START")
-
-        while self._running:
-            t0 = time.time()
-            try:
-                await self._monitor_positions()
-            except Exception as e:
-                log.error(f"Monitor error: {e}")
-                self.metrics.errors_total += 1
-
-            await asyncio.sleep(max(0, self.cfg.monitor_interval - (time.time()-t0)))
-
-    async def _monitor_positions(self):
-        """Sprawdza wszystkie aktywne pozycje — SL/TP/trailing/force-close."""
-        active = [p for p in self.positions
-                  if p.state in {PositionState.OPEN, PositionState.TRAILING}]
-        if not active: return
-
-        # Pobierz aktualne ceny równolegle
-        price_tasks = {sym: self.bus.fetch_ticker_all(sym)
-                       for sym in set(p.symbol for p in active)}
-        await asyncio.gather(*price_tasks.values(), return_exceptions=True)
-
-        for pos in active:
-            price, n_ex = self.bus.get_aggregate_price(pos.symbol)
-            if price <= 0: continue
-
-            # Aktualizuj unrealized PnL
-            if pos.direction == Direction.LONG:
-                pnl_pct = (price - pos.entry_price) / pos.entry_price
-            else:
-                pnl_pct = (pos.entry_price - price) / pos.entry_price
-            pos.unrealized_pnl = pos.capital_used * pnl_pct * pos.leverage
-
-            # Trailing stop update
-            self.risk.update_trailing(pos, price)
-
-            # Sprawdź SL/TP
-            close, reason = self.risk.should_close(pos, price)
-            if close:
-                async with self._pos_lock:
-                    pnl = await self.executor.close_position(pos, reason, price)
-                    self.risk.register_pnl(pnl)
-                    self.metrics.total_pnl += pnl
-                    self.metrics.daily_pnl = self.risk.daily_pnl
-                    self.metrics.trades_closed += 1
-
-                    if reason == "TP_HIT":       self.metrics.trades_tp    += 1
-                    elif reason == "SL_HIT":     self.metrics.trades_sl    += 1
-                    elif reason == "TRAILING":   self.metrics.trades_trail  += 1
-
-                    self.db.save_position(pos)
-            else:
-                # Regularny zapis stanu
-                self.db.save_position(pos)
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ④  OHLCV REFRESH — odświeżanie cache świec
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_ohlcv_refresh(self):
-        log = logging.getLogger("ATE·OHLCV")
-        log.info("④ OHLCV refresh loop START")
-        await asyncio.sleep(10)
-
-        while self._running:
-            t0 = time.time()
+    # ── LOOP 2: OHLCV ─────────────────────────────────────────────────────────
+    async def _ohlcv(self):
+        self.log.info("② OHLCV START")
+        await asyncio.sleep(1)
+        while self._run:
+            t0=time.time()
             try:
                 for sym in self.watchlist:
-                    for tf in [self.cfg.tf_entry, self.cfg.tf_primary, self.cfg.tf_confirmation]:
-                        # Pobierz z najlepszej giełdy
-                        ex_id, candles = await self.bus.fetch_ohlcv_best(sym, tf, self.cfg.ohlcv_limit)
-                        if ex_id and candles:
-                            self._candles[sym][ex_id][tf] = candles
-                    await asyncio.sleep(0.2)  # throttle
+                    if not self._run: break
+                    for tf in [self.cfg.tf_primary,self.cfg.tf_confirm,self.cfg.tf_entry]:
+                        eid,cs=await self.dl.best_ohlcv(sym,tf,self.cfg.ohlcv_limit)
+                    await asyncio.sleep(0.10)
+                self.m.ohlcv_r=self.dl.ohlcv_count()
+                self.log.info(f"📊 OHLCV: {self.m.ohlcv_r}/{len(self.watchlist)} gotowych")
+            except Exception as e: self.m.errors+=1; self.log.error(f"OHLCV: {e}")
+            await asyncio.sleep(max(0,self.cfg.ohlcv_iv-(time.time()-t0)))
+
+    # ── LOOP 3: Sygnały ───────────────────────────────────────────────────────
+    async def _signals(self):
+        self.log.info("③ Signals START")
+        # Czekaj na pierwsze OHLCV (max 2 minuty)
+        for _ in range(24):
+            if not self._run: return
+            if self.dl.ohlcv_count()>0: break
+            self.log.info(f"⏳ Czekam na OHLCV ({self.dl.ohlcv_count()}/{len(self.watchlist)})...")
+            await asyncio.sleep(5)
+
+        while self._run:
+            t0=time.time()
+            self.m.next_scan=t0+self.cfg.signal_iv
+            try: await self._scan()
             except Exception as e:
-                log.error(f"OHLCV refresh: {e}")
-                self.metrics.errors_total += 1
+                self.m.errors+=1; self.log.error(f"Scan: {e}")
+            elapsed=time.time()-t0
+            self.log.info(f"Skan #{self.m.scans} done {elapsed:.1f}s")
+            await asyncio.sleep(max(0,self.cfg.signal_iv-elapsed))
 
-            await asyncio.sleep(max(0, self.cfg.ohlcv_refresh - (time.time()-t0)))
+    async def _scan(self):
+        sigs_ok=[]; log=self.log
+        for sym in self.watchlist:
+            if not self._run: break
+            # Znajdź giełdę z danymi
+            best=None; c4h=c1h=c1d=[]
+            for eid in ["binanceusdm","bybit","okx","gate","mexc","bitget","phemex","bitmex"]:
+                if not self.dl._ok(eid): continue
+                c4=self.dl._ohlcv.get(sym,{}).get(eid,{}).get(self.cfg.tf_primary,[])
+                if len(c4)>=50:
+                    best=eid; c4h=c4
+                    c1h=self.dl._ohlcv[sym][eid].get(self.cfg.tf_entry,[])
+                    c1d=self.dl._ohlcv[sym][eid].get(self.cfg.tf_confirm,[])
+                    break
 
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ⑤  DISCOVERY — auto-odkrywanie nowych par
-    # ══════════════════════════════════════════════════════════════════════════
+            if not best: continue
 
-    async def _loop_discovery(self):
-        log = logging.getLogger("ATE·Discovery")
-        log.info("⑤ Discovery loop START")
-        await asyncio.sleep(120)
+            fund=float(np.mean(list(self.dl._funding.get(sym,{}).values()) or [0]))
+            sig=full_signal(c1h,c4h,c1d,fund,self.cfg)
+            sig.ex=best; sig.sym=sym
+            self.m.sigs+=1
 
-        while self._running:
+            if sig.why or sig.dir==D.FLAT:
+                if self.m.scans%5==0:
+                    log.debug(f"  ○ {sym:22} {sig.why}")
+                continue
+
+            # Dedup 30 min
+            dk=f"{sym}:{sig.dir.value}"
+            if time.time()-self._dedup.get(dk,0)<1800: continue
+            self._dedup[dk]=time.time()
+
+            # Cena
+            price,nex=self.dl.price(sym)
+            if price<=0: price=c4h[-1].c
+
+            h_=np.array([c.h for c in c4h[-30:]])
+            l_=np.array([c.l for c in c4h[-30:]])
+            c_=np.array([c.c for c in c4h[-30:]])
+            atr_=TA.atr(h_,l_,c_,14)
+            atr=float(atr_[-1]) if not np.isnan(atr_[-1]) else price*0.02
+
+            sl,tp=self.rm.sl_tp(price,atr,sig.dir)
+            sig.entry=price; sig.sl=sl; sig.tp=tp; sig.atr=atr
+            sig.pct=self.rm.size(sig.conf)
+
+            log.info(f"✨ SIGNAL {sig.dir.value.upper():5} {sym:22} "
+                     f"conf={sig.conf:.3f} pct={sig.pct:.1%} "
+                     f"SL={sl:.4f} TP={tp:.4f}")
+            self.m.last_sig_ts=time.time(); self.m.last_sig_sym=sym
+            sigs_ok.append(sig); self.db.sig(sig,"SIGNAL")
+
+        self.m.scans+=1
+        log.info(f"📊 Skan #{self.m.scans}: {len(self.watchlist)} sym │ {self.m.sigs} ocenionych │ {len(sigs_ok)} sygnałów")
+
+        for sig in sorted(sigs_ok,key=lambda s:s.conf,reverse=True):
+            await self._enter(sig); await asyncio.sleep(0.05)
+
+    async def _enter(self,sig:Sig):
+        cap=self.cfg.virtual_capital+self.m.pnl
+        ok,reason=self.rm.circuit(cap)
+        if not ok: self.m.block+=1; self.log.warning(f"Circuit: {reason}"); return
+
+        async with self._lock:
+            ok,reason=self.rm.can(self.positions,sig.ex,sig.sym)
+            if not ok: self.m.block+=1; self.log.debug(f"Portfolio: {reason}"); return
+
+            alloc=cap*sig.pct; size=(alloc*self.cfg.leverage)/sig.entry
+            pos=Pos(ex=sig.ex,sym=sig.sym,dir=sig.dir,entry=sig.entry,
+                    sl=sig.sl,tp=sig.tp,size=size,alloc=alloc,lev=self.cfg.leverage,
+                    peak=sig.entry,val=sig.entry)
+            self.positions.append(pos); self.db.pos(pos)
+            self.db.sig(sig,"EXECUTED")
+            self.m.pass_+=1; self.m.opens+=1
+            self.log.info(f"🟢 ENTER {sig.dir.value.upper()} {sig.sym} "
+                          f"alloc={alloc:.2f}$ lev=x{self.cfg.leverage} "
+                          f"[{'DRY' if self.cfg.dry_run else 'LIVE'}]")
+
+    # ── LOOP 4: Monitor ───────────────────────────────────────────────────────
+    async def _monitor(self):
+        self.log.info("④ Monitor START")
+        while self._run:
+            t0=time.time()
             try:
-                if self.cfg.auto_discover_pairs:
-                    new = await self.bus.discover_top_symbols(self.cfg.max_watched_symbols)
-                    if new:
-                        added = 0
-                        for sym in new:
-                            # Normalizuj do :USDT format
-                            if ":USDT" not in sym and "/USDT" in sym:
-                                sym = sym + ":USDT"
-                            if sym not in self.watchlist:
-                                self.watchlist.append(sym)
-                                added += 1
-                        # Przytnij do max
-                        if len(self.watchlist) > self.cfg.max_watched_symbols:
-                            self.watchlist = self.watchlist[:self.cfg.max_watched_symbols]
-                        if added:
-                            log.info(f"🔍 Dodano {added} nowych symboli, "
-                                     f"łącznie: {len(self.watchlist)}")
-            except Exception as e:
-                log.error(f"Discovery: {e}")
+                active=[p for p in self.positions if p.state!=PS.CLOSED]
+                if active:
+                    syms=set(p.sym for p in active)
+                    await asyncio.gather(*[self.dl.tickers_all(s) for s in syms],return_exceptions=True)
+                    for pos in active:
+                        pr,_=self.dl.price(pos.sym)
+                        if pr<=0: continue
+                        pos.upnl=((pr-pos.entry)/pos.entry if pos.dir==D.LONG else (pos.entry-pr)/pos.entry)*pos.alloc*pos.lev
+                        if self.rm.trail(pos,pr): self.log.info(f"📍 Trail: {pos.sym} → {pos.trail:.4f}")
+                        cl,why=self.rm.should_close(pos,pr)
+                        if cl:
+                            async with self._lock:
+                                await self._close(pos,pr,why)
+            except Exception as e: self.m.errors+=1; self.log.error(f"Monitor: {e}")
+            await asyncio.sleep(max(0,self.cfg.monitor_iv-(time.time()-t0)))
 
-            await asyncio.sleep(self.cfg.discovery_interval)
+    async def _close(self,pos:Pos,price:float,why:str):
+        pct=((price-pos.entry)/pos.entry if pos.dir==D.LONG else (pos.entry-price)/pos.entry)
+        pnl=pos.alloc*pct*pos.lev
+        pos.rpnl=pnl; pos.cp=price; pos.cts=int(time.time()*1000)
+        pos.why=why; pos.state=PS.CLOSED; pos.upnl=0.0
+        self.rm.reg(pnl); self.m.pnl+=pnl; self.m.dpnl=self.rm.dpnl
+        self.m.closes+=1
+        if why=="TP": self.m.tp+=1
+        elif why=="SL": self.m.sl+=1
+        elif why=="TRAIL": self.m.trail+=1
+        emoji="✅" if pnl>0 else "🔴"
+        self.log.info(f"{emoji} CLOSE {pos.sym} {why} entry={pos.entry:.4f} "
+                      f"exit={price:.4f} PnL={pnl:+.2f}$ ({pct*100:+.2f}%×{pos.lev}x)")
+        self.db.pos(pos)
 
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ⑥  HEALTH GUARD — reconnect i recovery
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_health(self):
-        log = logging.getLogger("ATE·Health")
-        log.info("⑥ HealthGuard loop START")
-
-        while self._running:
+    # ── LOOP 5: Discovery ─────────────────────────────────────────────────────
+    async def _discovery(self):
+        self.log.info("⑤ Discovery START")
+        await asyncio.sleep(30)
+        while self._run:
             try:
-                for ex_id, health in self.bus.health.items():
-                    # Sprawdź czy minął backoff
-                    if (health.backoff_until > 0 and
-                            time.time() > health.backoff_until and
-                            health.status != ExchangeStatus.HEALTHY):
-                        log.info(f"[{ex_id}] 🔄 Próba wznowienia po backoffie...")
-                        ok = await self.bus._load_markets(ex_id)
-                        if ok:
-                            health.consecutive_err = 0
-                            health.backoff_until   = 0
-                            health.status          = ExchangeStatus.HEALTHY
-                            log.info(f"[{ex_id}] ✅ Wznowiony")
-                        else:
-                            # Wydłuż backoff
-                            health.backoff_until = time.time() + self.cfg.reconnect_interval * 2
+                if self.cfg.auto_discover:
+                    new=await self.dl.discover(); added=0
+                    for sym in new:
+                        if ":USDT" not in sym and "/USDT" in sym: sym+=":USDT"
+                        if sym not in self.watchlist: self.watchlist.append(sym); added+=1
+                    self.watchlist=self.watchlist[:self.cfg.max_symbols]
+                    if added: self.log.info(f"🔍 +{added} par, łącznie: {len(self.watchlist)}")
+            except Exception as e: self.log.error(f"Discovery: {e}")
+            await asyncio.sleep(3600)
 
-                    # Ping — jeśli giełda milczy >5min
-                    if (health.status == ExchangeStatus.HEALTHY and
-                            time.time() - health.last_success_ts > 300):
-                        log.debug(f"[{ex_id}] Ping...")
-                        await self.bus._load_markets(ex_id)
+    # ── LOOP 6: Health ────────────────────────────────────────────────────────
+    async def _health(self):
+        self.log.info("⑥ Health START")
+        while self._run:
+            await asyncio.sleep(self.cfg.health_iv)
+            for eid,h in self.dl.health.items():
+                if h.st!=ES.OK and time.time()>h.bf:
+                    ex=self.dl.exs.get(eid)
+                    if not ex: continue
+                    try:
+                        m=await asyncio.wait_for(ex.load_markets(),15)
+                        self.dl._markets[eid]=m; h.st=ES.OK; h.errs=0; h.bf=0; h.nm=len(m)
+                        self.log.info(f"[{eid}] ✅ Wznowiony")
+                    except: h.bf=time.time()+60
 
-            except Exception as e:
-                log.error(f"Health check: {e}")
-                self.metrics.errors_total += 1
+    # ── LOOP 7: Console ───────────────────────────────────────────────────────
+    async def _console(self):
+        self.log.info("⑦ Console START")
+        while self._run:
+            try: render_console(self)
+            except Exception as e: self.log.debug(f"Console: {e}")
+            await asyncio.sleep(self.cfg.console_iv)
 
-            await asyncio.sleep(self.cfg.health_check_interval)
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ⑦  CONSOLE — live status render
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_console(self):
-        log = logging.getLogger("ATE·Console")
-        log.info("⑦ Console loop START")
-
-        while self._running:
-            try:
-                self.renderer.render(self)
-            except Exception as e:
-                log.debug(f"Console render: {e}")
-            await asyncio.sleep(self.cfg.console_interval)
-
-    # ══════════════════════════════════════════════════════════════════════════
-    #  LOOP ⑧  PERSISTENCE — zapis metryk
-    # ══════════════════════════════════════════════════════════════════════════
-
-    async def _loop_persistence(self):
-        log = logging.getLogger("ATE·Persist")
-        log.info("⑧ Persistence loop START")
-
-        while self._running:
-            try:
-                active   = [p for p in self.positions
-                            if p.state not in {PositionState.CLOSED, PositionState.ERROR}]
-                closed   = [p for p in self.positions if p.state==PositionState.CLOSED]
-                wins     = [p for p in closed if p.realized_pnl>0]
-                wr       = len(wins)/len(closed) if closed else 0
-
-                # Szacowana equity (zakładamy 10k start jeśli dry run)
-                unrealized = sum(p.unrealized_pnl for p in active)
-                equity     = 10_000 + self.metrics.total_pnl + unrealized
-
-                self.db.log_metrics(
-                    equity, self.risk.daily_pnl,
-                    len(active), self.metrics.trades_closed, wr
-                )
-            except Exception as e:
-                log.error(f"Persistence: {e}")
-
+    # ── LOOP 8: Persist ───────────────────────────────────────────────────────
+    async def _persist(self):
+        self.log.info("⑧ Persist START")
+        while self._run:
             await asyncio.sleep(60)
+            try:
+                active=[p for p in self.positions if p.state!=PS.CLOSED]
+                self.db.met(n_ex=sum(1 for h in self.dl.health.values() if h.st==ES.OK),
+                            n_sym=len(self.watchlist),ohlcv_r=self.dl.ohlcv_count(),
+                            n_open=len(active),pnl=self.m.pnl,dpnl=self.rm.dpnl,
+                            sigs=self.m.sigs,scans=self.m.scans)
+            except Exception as e: self.log.error(f"Persist: {e}")
 
-    # ══════════════════════════════════════════════════════════════════════════
-    #  START / STOP
-    # ══════════════════════════════════════════════════════════════════════════
-
+    # ── Start/Stop ────────────────────────────────────────────────────────────
     async def start(self):
-        self.log.info(
-            f"\n{'='*70}\n"
-            f"  NEXUS PRIME — AUTONOMOUS TRADING ENGINE\n"
-            f"  Tryb:     {'🔴 LIVE TRADING' if not self.cfg.dry_run else '◎ DRY RUN'}\n"
-            f"  Symbole:  {len(self.watchlist)}\n"
-            f"  Giełdy:   {len(self.cfg.exchange_credentials)} z kluczem + "
-            f"{len(self.cfg.data_only_exchanges)} publicznych\n"
-            f"  Confidence gate: {self.cfg.confidence_threshold}\n"
-            f"  Max pozycji: {self.cfg.max_positions} (x{self.cfg.leverage} lev)\n"
-            f"{'='*70}"
-        )
+        self.log.info(f"""
+{'='*66}
+  NEXUS PRIME — ATE v2.1  (zero API keys)
+  Tryb:      {'◎ DRY RUN' if self.cfg.dry_run else '⚡ LIVE'}
+  Kapitał:   ${self.cfg.virtual_capital:,.0f} (wirtualny)
+  Giełdy:    {len(self.cfg.enabled_ex)} publicznych
+  Symbole:   {len(self.watchlist)}
+  Confidence:≥{self.cfg.confidence}  Min layers:{self.cfg.min_layers}/7
+  Skan:      co {self.cfg.signal_iv:.0f}s  OHLCV: co {self.cfg.ohlcv_iv:.0f}s
+  Pierwsze sygnały: ~60-90s po starcie
+{'='*66}
+""")
+        await self.dl.init()
+        if not self.dl.exs:
+            self.log.error("❌ Żadna giełda niedostępna"); return False
 
-        # Inicjalizuj połączenia
-        await self.bus.initialize()
-
-        if not self.bus._pub_exchanges:
-            self.log.error("Brak aktywnych giełd — sprawdź połączenie z internetem")
-            return
-
-        # Pierwsze pobranie OHLCV (blokujące — potrzebne do pierwszego scanu)
-        self.log.info("📊 Pierwsze pobranie świec...")
-        for sym in self.watchlist[:8]:  # top 8 żeby nie blokować za długo
-            for tf in [self.cfg.tf_primary, self.cfg.tf_confirmation]:
-                ex_id, candles = await self.bus.fetch_ohlcv_best(sym, tf, self.cfg.ohlcv_limit)
-                if ex_id and candles:
-                    self._candles[sym][ex_id][tf] = candles
-
-        self._running = True
-        self.log.info("🚀 Wszystkie pętle uruchamiane...")
-
-        # 8 pętli równoległych
-        self._tasks = [
-            asyncio.create_task(self._loop_tick_poll(),       name="TickPoll"),
-            asyncio.create_task(self._loop_signal_scan(),     name="SignalScan"),
-            asyncio.create_task(self._loop_position_monitor(),name="Monitor"),
-            asyncio.create_task(self._loop_ohlcv_refresh(),   name="OHLCVRefresh"),
-            asyncio.create_task(self._loop_discovery(),       name="Discovery"),
-            asyncio.create_task(self._loop_health(),          name="Health"),
-            asyncio.create_task(self._loop_console(),         name="Console"),
-            asyncio.create_task(self._loop_persistence(),     name="Persist"),
+        self._run=True; self.m.next_scan=time.time()+self.cfg.signal_iv
+        self._tasks=[
+            asyncio.create_task(self._ticks(),     name="Ticks"),
+            asyncio.create_task(self._ohlcv(),     name="OHLCV"),
+            asyncio.create_task(self._signals(),   name="Signals"),
+            asyncio.create_task(self._monitor(),   name="Monitor"),
+            asyncio.create_task(self._discovery(), name="Discovery"),
+            asyncio.create_task(self._health(),    name="Health"),
+            asyncio.create_task(self._console(),   name="Console"),
+            asyncio.create_task(self._persist(),   name="Persist"),
         ]
-
-        self.log.info(f"✅ {len(self._tasks)} pętli aktywnych — silnik działa")
+        self.log.info(f"🚀 {len(self._tasks)} pętli aktywnych — system działa")
+        return True
 
     async def run_forever(self):
-        """Czeka na zakończenie wszystkich tasków."""
-        try:
-            await asyncio.gather(*self._tasks, return_exceptions=True)
-        except asyncio.CancelledError:
-            pass
-        finally:
-            await self.stop()
+        try: await asyncio.gather(*self._tasks,return_exceptions=True)
+        except asyncio.CancelledError: pass
+        finally: await self.stop()
 
     async def stop(self):
-        self.log.info("🛑 Zatrzymuję silnik...")
-        self._running = False
-
-        # Anuluj wszystkie taski
-        for task in self._tasks:
-            if not task.done():
-                task.cancel()
+        self.log.info("🛑 Zatrzymuję..."); self._run=False
+        for t in self._tasks:
+            if not t.done(): t.cancel()
         with contextlib.suppress(Exception):
-            await asyncio.gather(*self._tasks, return_exceptions=True)
-
-        # Zamknij otwarte pozycje (dry run) lub zostaw (live)
-        active = [p for p in self.positions
-                  if p.state in {PositionState.OPEN, PositionState.TRAILING}]
-        if active:
-            self.log.warning(f"⚠ {len(active)} otwartych pozycji przy zatrzymaniu")
-            if self.cfg.dry_run:
-                for pos in active:
-                    price, _ = self.bus.get_aggregate_price(pos.symbol)
-                    if price > 0:
-                        await self.executor.close_position(pos, "SHUTDOWN", price)
-                        self.db.save_position(pos)
-
-        await self.bus.close_all()
-        self.db.conn.close()
-        self.log.info("✅ Silnik zatrzymany — wszystkie modele zapisane")
-
-    def status(self) -> dict:
-        """Zwraca słownik ze stanem systemu (do REST API)."""
-        active = [p for p in self.positions
-                  if p.state not in {PositionState.CLOSED, PositionState.ERROR}]
-        closed = [p for p in self.positions if p.state == PositionState.CLOSED]
-        wins   = sum(1 for p in closed if p.realized_pnl > 0)
-        return {
-            "running":         self._running,
-            "dry_run":         self.cfg.dry_run,
-            "uptime_s":        time.time() - self.metrics.start_time,
-            "exchanges": {
-                ex_id: h.status.value
-                for ex_id,h in self.bus.health.items()
-            },
-            "watchlist_size":  len(self.watchlist),
-            "positions_open":  len(active),
-            "positions_closed":len(closed),
-            "win_rate":        wins/len(closed) if closed else 0,
-            "total_pnl":       self.metrics.total_pnl,
-            "daily_pnl":       self.risk.daily_pnl,
-            "signals_total":   self.metrics.total_signals,
-            "signals_passed":  self.metrics.signals_passed,
-            "trades_opened":   self.metrics.trades_opened,
-            "trades_tp":       self.metrics.trades_tp,
-            "trades_sl":       self.metrics.trades_sl,
-            "ticks":           self.metrics.ticks_processed,
-            "errors":          self.metrics.errors_total,
-        }
+            await asyncio.gather(*self._tasks,return_exceptions=True)
+        if self.cfg.dry_run:
+            for pos in [p for p in self.positions if p.state!=PS.CLOSED]:
+                pr,_=self.dl.price(pos.sym)
+                if pr>0: await self._close(pos,pr,"SHUTDOWN")
+        await self.dl.close(); self.db.c.close()
+        self.log.info("✅ Zatrzymany")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  OPCJONALNY REST API SERVER (FastAPI)
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _make_api(engine: AutonomousTradingEngine):
-    """Tworzy FastAPI app jeśli biblioteka dostępna."""
-    if not fastapi_mod or not uvicorn_mod:
-        return None
-
-    from fastapi import FastAPI
-    from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import JSONResponse
-
-    app = FastAPI(title="Nexus Prime ATE", version="1.0")
-    app.add_middleware(CORSMiddleware, allow_origins=["*"],
-                       allow_methods=["*"], allow_headers=["*"])
-
-    @app.get("/status")
-    async def status(): return engine.status()
-
-    @app.get("/positions")
-    async def positions():
-        return [asdict(p) for p in engine.positions]
-
-    @app.get("/watchlist")
-    async def watchlist(): return engine.watchlist
-
-    @app.post("/watchlist/add/{symbol}")
-    async def add_symbol(symbol: str):
-        if symbol not in engine.watchlist:
-            engine.watchlist.append(symbol)
-        return {"added": symbol}
-
-    @app.post("/pause")
-    async def pause():
-        engine._running = False
-        return {"status": "paused"}
-
-    @app.post("/resume")
-    async def resume():
-        engine._running = True
-        return {"status": "running"}
-
-    @app.get("/exchanges")
-    async def exchanges():
-        return {ex_id: {"status": h.status.value,
-                        "errors": h.consecutive_err,
-                        "latency_ms": h.latency_ms}
-                for ex_id, h in engine.bus.health.items()}
-
-    return app
-
-
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
 #  ENTRY POINT
-# ══════════════════════════════════════════════════════════════════════════════
+# ──────────────────────────────────────────────────────────────────────────────
 
 async def main():
     import argparse
-    parser = argparse.ArgumentParser(
-        description="NEXUS PRIME — Autonomous Trading Engine",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
+    p=argparse.ArgumentParser(description="NEXUS PRIME ATE v2.1 — działa bez API keys",
+                               formatter_class=argparse.RawDescriptionHelpFormatter,
+                               epilog="""
 Przykłady:
-  python autonomous_trading_engine.py                     # DRY RUN (domyślnie)
-  python autonomous_trading_engine.py --live              # LIVE (wymaga kluczy API w .env)
-  python autonomous_trading_engine.py --confidence 0.90  # wyższy próg sygnałów
-  python autonomous_trading_engine.py --leverage 5        # niższa dźwignia
-  python autonomous_trading_engine.py --symbols BTC ETH SOL  # własna lista
+  python autonomous_trading_engine.py              # DRY RUN
+  python autonomous_trading_engine.py --fast       # skan co 60s
+  python autonomous_trading_engine.py --conf 0.78  # więcej sygnałów
+  python autonomous_trading_engine.py --symbols BTC ETH SOL
+    """)
+    p.add_argument("--live",    action="store_true")
+    p.add_argument("--conf",    type=float, default=0.82, dest="confidence")
+    p.add_argument("--lev",     type=int,   default=10)
+    p.add_argument("--cap",     type=float, default=10000.0)
+    p.add_argument("--max-pos", type=int,   default=8)
+    p.add_argument("--layers",  type=int,   default=4)
+    p.add_argument("--symbols", nargs="+",  default=None)
+    p.add_argument("--fast",    action="store_true", help="Skan co 60s")
+    args=p.parse_args()
 
-WAŻNE: Ustaw klucze API w zmiennych środowiskowych (.env):
-  BINANCE_KEY=... BINANCE_SECRET=...
-  BYBIT_KEY=...   BYBIT_SECRET=...
-  OKX_KEY=...     OKX_SECRET=... OKX_PASS=...
-        """
-    )
-    parser.add_argument("--live",       action="store_true", help="Live trading (domyślnie DRY RUN)")
-    parser.add_argument("--confidence", type=float, default=0.87, help="Min confidence (domyślnie 0.87)")
-    parser.add_argument("--leverage",   type=int,   default=10,   help="Dźwignia (domyślnie 10)")
-    parser.add_argument("--symbols",    nargs="+",               help="Własna lista symboli")
-    parser.add_argument("--capital-min",type=float, default=0.10, help="Min kapital / trade")
-    parser.add_argument("--capital-max",type=float, default=0.25, help="Max kapital / trade")
-    parser.add_argument("--max-pos",    type=int,   default=8,    help="Max jednoczesnych pozycji")
-    parser.add_argument("--port",       type=int,   default=8765, help="REST API port")
-    parser.add_argument("--no-api",     action="store_true",      help="Wyłącz REST API")
-    args = parser.parse_args()
-
-    cfg = ATEConfig(
-        dry_run              = not args.live,
-        confidence_threshold = args.confidence,
-        leverage             = args.leverage,
-        capital_min_pct      = args.capital_min,
-        capital_max_pct      = args.capital_max,
-        max_positions        = args.max_pos,
-        api_port             = args.port,
-    )
+    cfg=Cfg(dry_run=not args.live,virtual_capital=args.cap,
+            confidence=args.confidence,leverage=args.lev,
+            max_pos=args.max_pos,min_layers=args.layers)
 
     if args.symbols:
-        sym_list = []
+        ws=[]
         for s in args.symbols:
-            if "/USDT" not in s: s = f"{s}/USDT"
-            if ":USDT" not in s: s = f"{s}:USDT"
-            sym_list.append(s)
-        cfg.watchlist = sym_list
-        cfg.auto_discover_pairs = False
+            if "/USDT" not in s: s=f"{s}/USDT"
+            if ":USDT" not in s: s=f"{s}:USDT"
+            ws.append(s)
+        cfg.watchlist=ws; cfg.auto_discover=False
+
+    if args.fast:
+        cfg.signal_iv=60.0; cfg.ohlcv_iv=60.0
+        log.info("⚡ Fast mode: skan co 60s")
 
     if args.live:
-        print("\n" + "!"*60)
-        print("  ⚠  TRYB LIVE TRADING AKTYWNY")
-        print("  ⚠  Prawdziwy kapitał będzie używany!")
-        print("  ⚠  Upewnij się że klucze API są poprawne")
-        print("  ⚠  Przetestuj najpierw w DRY RUN minimum 48h")
-        print("!"*60)
-        confirm = input("\n  Wpisz 'LIVE' aby potwierdzić: ")
-        if confirm.strip() != "LIVE":
-            print("Anulowano.")
-            return
+        print("\n"+"!"*56)
+        print("  ⚠  LIVE mode — wymaga kluczy API w env vars")
+        print("!"*56)
+        if input("  Wpisz 'LIVE': ").strip()!="LIVE":
+            print("Anulowano."); return
 
-    engine = AutonomousTradingEngine(cfg)
+    engine=ATE(cfg)
+    def _sig(s,f): asyncio.ensure_future(engine.stop())
+    signal.signal(signal.SIGINT,_sig); signal.signal(signal.SIGTERM,_sig)
 
-    # Graceful shutdown
-    loop = asyncio.get_event_loop()
-    def _shutdown(sig, frame):
-        print("\n\n  🛑 Sygnał zatrzymania — zamykam...")
-        asyncio.create_task(engine.stop())
-    signal.signal(signal.SIGINT,  _shutdown)
-    signal.signal(signal.SIGTERM, _shutdown)
+    if await engine.start():
+        await engine.run_forever()
 
-    # Start silnika
-    await engine.start()
-
-    # Opcjonalnie uruchom REST API w tle
-    api_task = None
-    if not args.no_api and fastapi_mod and uvicorn_mod:
-        import uvicorn
-        app = _make_api(engine)
-        if app:
-            config = uvicorn.Config(app, host="0.0.0.0", port=cfg.api_port,
-                                    log_level="error")
-            server = uvicorn.Server(config)
-            api_task = asyncio.create_task(server.serve(), name="REST_API")
-            log.info(f"🌐 REST API: http://localhost:{cfg.api_port}/status")
-
-    # Uruchom silnik (blokujące do Ctrl+C)
-    await engine.run_forever()
-
-    if api_task and not api_task.done():
-        api_task.cancel()
-
-
-if __name__ == "__main__":
+if __name__=="__main__":
     asyncio.run(main())
+
+# ── Aliasy wstecznej kompatybilności ─────────────────────────────────────────
+ATEConfig = Cfg
+AutonomousTradingEngine = ATE

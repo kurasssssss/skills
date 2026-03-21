@@ -748,6 +748,125 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 </html>"""
 
 
+def _empty_stats():
+    return {
+        "open_positions": 0, "open_pnl_pct": 0,
+        "daily": {"trades": 0, "wins": 0, "losses": 0, "win_rate": 0,
+                  "pnl_usd": 0, "pnl_pct": 0, "fees": 0,
+                  "avg_duration_min": 0, "best_trade": 0, "worst_trade": 0},
+        "win_rate_rolling": 0, "kelly_fraction": 0,
+        "daily_pnl_pct": 0, "trading_allowed": True,
+        "signals_generated": 0, "signals_executed": 0,
+    }
+
+
+def _ate_stats_from_db():
+    """Pobiera statystyki z bazy SQLite ATE v2.1 (ate_state/ate.db)."""
+    import sqlite3, os, time as _time
+
+    db_paths = ["ate_state/ate.db", "../ate_state/ate.db"]
+    db_path  = next((p for p in db_paths if os.path.exists(p)), None)
+
+    if not db_path:
+        # Fallback — stary performance.json
+        import json
+        for jp in ["logs/performance.json", "../logs/performance.json"]:
+            if os.path.exists(jp):
+                with open(jp) as f:
+                    return json.load(f)
+        return _empty_stats()
+
+    con = sqlite3.connect(db_path, check_same_thread=False, timeout=3)
+    con.row_factory = sqlite3.Row
+    try:
+        day_start = int((_time.time() - 86400) * 1000)
+
+        # Pozycje
+        rows = con.execute(
+            "SELECT * FROM positions WHERE state != 'closed'"
+        ).fetchall()
+        open_pos   = len(rows)
+        open_upnl  = sum(r["upnl"] for r in rows)
+        cap_virtual = 10000.0
+
+        # Zamknięte pozycje z dzisiaj
+        closed = con.execute(
+            "SELECT * FROM positions WHERE state='closed' AND cts >= ?",
+            (day_start,)
+        ).fetchall()
+        wins   = [r for r in closed if r["rpnl"] > 0]
+        losses = [r for r in closed if r["rpnl"] <= 0]
+        day_pnl    = sum(r["rpnl"] for r in closed)
+        best_trade = max((r["rpnl"] for r in closed), default=0)
+        worst_trade= min((r["rpnl"] for r in closed), default=0)
+
+        # Czas pozycji (min)
+        durations = []
+        for r in closed:
+            if r["cts"] and r["ots"]:
+                durations.append((r["cts"] - r["ots"]) / 60000)
+        avg_dur = sum(durations) / len(durations) if durations else 0
+
+        # Win rate (rolling — wszystkie czasy)
+        all_closed = con.execute(
+            "SELECT rpnl FROM positions WHERE state='closed'"
+        ).fetchall()
+        all_wins = sum(1 for r in all_closed if r["rpnl"] > 0)
+        wr_rolling = (all_wins / len(all_closed) * 100) if all_closed else 0
+
+        # Sygnały (z 24h)
+        sig_gen = con.execute(
+            "SELECT COUNT(*) FROM signals WHERE ts >= ? AND action='SIGNAL'",
+            (day_start,)
+        ).fetchone()[0]
+        sig_exe = con.execute(
+            "SELECT COUNT(*) FROM signals WHERE ts >= ? AND action='EXECUTED'",
+            (day_start,)
+        ).fetchone()[0]
+
+        # Łączny PnL
+        total_pnl_row = con.execute(
+            "SELECT SUM(rpnl) FROM positions WHERE state='closed'"
+        ).fetchone()
+        total_pnl = float(total_pnl_row[0] or 0)
+
+        # Najnowszy rekord metryk
+        met = con.execute(
+            "SELECT * FROM metrics ORDER BY ts DESC LIMIT 1"
+        ).fetchone()
+
+        day_pnl_pct = (day_pnl / cap_virtual * 100) if cap_virtual else 0
+
+        return {
+            "open_positions":   open_pos,
+            "open_pnl_pct":     open_upnl / cap_virtual * 100 if cap_virtual else 0,
+            "total_pnl_usd":    total_pnl,
+            "trading_allowed":  True,
+            "daily_pnl_pct":    day_pnl_pct,
+            "win_rate_rolling": wr_rolling,
+            "kelly_fraction":   min(wr_rolling / 100, 0.25),
+            "signals_generated": sig_gen,
+            "signals_executed":  sig_exe,
+            "ate_version":      "v2.1",
+            "exchanges_online": met["n_ex"] if met else 0,
+            "symbols_watched":  met["n_sym"] if met else 0,
+            "daily": {
+                "trades":          len(closed),
+                "wins":            len(wins),
+                "losses":          len(losses),
+                "win_rate":        len(wins) / len(closed) * 100 if closed else 0,
+                "pnl_usd":         day_pnl,
+                "pnl_pct":         day_pnl_pct,
+                "fees":            0,
+                "avg_duration_min": round(avg_dur, 1),
+                "best_trade":      best_trade,
+                "worst_trade":     worst_trade,
+            },
+        }
+    finally:
+        con.close()
+
+
 def create_dashboard_server():
     """Tworzy prosty serwer HTTP z dashboardem."""
     import http.server
@@ -768,22 +887,9 @@ def create_dashboard_server():
             elif self.path == '/stats':
                 stats = {}
                 try:
-                    if os.path.exists('../logs/performance.json'):
-                        with open('../logs/performance.json') as f:
-                            stats = json.load(f)
-                    elif os.path.exists('logs/performance.json'):
-                        with open('logs/performance.json') as f:
-                            stats = json.load(f)
+                    stats = _ate_stats_from_db()
                 except Exception:
-                    stats = {
-                        "open_positions": 0, "open_pnl_pct": 0,
-                        "daily": {"trades": 0, "wins": 0, "losses": 0, "win_rate": 0,
-                                  "pnl_usd": 0, "pnl_pct": 0, "fees": 0,
-                                  "avg_duration_min": 0, "best_trade": 0, "worst_trade": 0},
-                        "win_rate_rolling": 0, "kelly_fraction": 0,
-                        "daily_pnl_pct": 0, "trading_allowed": True,
-                        "signals_generated": 0, "signals_executed": 0,
-                    }
+                    stats = _empty_stats()
                 
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
