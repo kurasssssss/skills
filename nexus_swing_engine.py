@@ -1131,6 +1131,10 @@ class RiskManager:
         Zwraca False jeśli dzienny limit straty przekroczony
         lub nastąpił circuit breaker max drawdown.
         """
+        if capital_usd <= 0:
+            log.warning(f"⚠️ Nieprawidłowy kapitał: {capital_usd:.2f} USD")
+            return False
+
         now = time.time()
         if now - self.daily_reset_ts > 86400:
             self.daily_pnl_usd = 0.0
