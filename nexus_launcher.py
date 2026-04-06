@@ -1369,12 +1369,15 @@ class NexusLauncher:
 
             # Zapisz scores do DB
             ts = int(time.time()*1000)
-            for ps in pairs[:50]:
-                self.db.conn.execute(
-                    "INSERT INTO pair_scores VALUES (?,?,?,?,?,?,?)",
-                    (ts, ps.exchange, ps.symbol, ps.score,
-                     ps.volume_24h, ps.volatility, ps.spread_pct)
-                )
+            score_data = [
+                (ts, ps.exchange, ps.symbol, ps.score,
+                 ps.volume_24h, ps.volatility, ps.spread_pct)
+                for ps in pairs[:50]
+            ]
+            self.db.conn.executemany(
+                "INSERT INTO pair_scores VALUES (?,?,?,?,?,?,?)",
+                score_data
+            )
             self.db.conn.commit()
         except Exception as e:
             log.error(f"Universe refresh: {e}")
