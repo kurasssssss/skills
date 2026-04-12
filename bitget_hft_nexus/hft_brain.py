@@ -1,22 +1,22 @@
 import asyncio
 import logging
-from config import load_params, get_ccxt_symbol
+from config import load_params
 
 logger = logging.getLogger("HFTBrain")
 
 class HFTBrain:
-    def __init__(self, data_queue: asyncio.Queue, execution_queue: asyncio.Queue):
+    def __init__(self, data_queue: asyncio.Queue, execution_queues_map: dict):
         self.data_queue = data_queue
-        self.execution_queue = execution_queue
+        # Słownik Mapujący: klucz = symbol WebSocket (np. BTCUSDT), wartosc = Kolejka dedykowana wykonawcy
+        self.execution_queues_map = execution_queues_map
         self.params = load_params()
-        self.state = {}
 
     def update_params(self):
         self.params = load_params()
         logger.info(f"HFT Brain załadował zmutowane parametry: {self.params}")
 
     async def process_data(self):
-        logger.info("Algorytmiczny Mózg Operacyjny uruchomiony.")
+        logger.info("Algorytmiczny Mózg Operacyjny uruchomiony. Rozpoczynam routing.")
         while True:
             data = await self.data_queue.get()
             try:
@@ -44,24 +44,23 @@ class HFTBrain:
             imbalance = bids / asks
             price = float(payload.get('asks', [['0']])[0][0])
 
-            ccxt_symbol = get_ccxt_symbol(ws_symbol)
             trade_amount_usdt = self.params.get('trade_amount_usdt', 10.0)
             amount_crypto = trade_amount_usdt / price
 
             if imbalance > self.params['imbalance_threshold']:
-                await self._trigger_signal(ccxt_symbol, 'LONG', price, amount_crypto, reason=f"Imbalance {imbalance:.2f}")
+                await self._trigger_signal(ws_symbol, 'LONG', price, amount_crypto, reason=f"Imbalance {imbalance:.2f}")
 
             elif (asks / bids) > self.params['imbalance_threshold']:
-                await self._trigger_signal(ccxt_symbol, 'SHORT', price, amount_crypto, reason=f"Imbalance {(asks/bids):.2f}")
+                await self._trigger_signal(ws_symbol, 'SHORT', price, amount_crypto, reason=f"Imbalance {(asks/bids):.2f}")
         except Exception as e:
-             logger.error(f"Brain Orderbook error: {e}")
+             pass
 
     async def _analyze_ticker(self, symbol, payload):
         pass
 
-    async def _trigger_signal(self, symbol, side, current_price, amount, reason):
+    async def _trigger_signal(self, ws_symbol, side, current_price, amount, reason):
         signal = {
-            "symbol": symbol,
+            "symbol": ws_symbol, # Przekazujemy surowy symbol, Wykonawca sam go zmieni na format CCXT
             "side": side,
             "entry_price": current_price,
             "amount": amount,
@@ -70,8 +69,14 @@ class HFTBrain:
             "leverage": self.params['leverage'],
             "reason": reason
         }
-        logger.info(f"⚡ SYGNAŁ: {side} {symbol} na {current_price} | {reason}")
-        self.execution_queue.put_nowait(signal)
+
+        # SZYBKI ROUTING
+        # Jeśli Mózg ma prywatną kolejkę dla tego symbolu -> wrzuca sygnał bezpośrednio tam
+        if ws_symbol in self.execution_queues_map:
+            logger.info(f"⚡ ROUTING [{ws_symbol}]: -> {side} @ {current_price:.4f} | {reason}")
+            self.execution_queues_map[ws_symbol].put_nowait(signal)
+        else:
+            logger.warning(f"Odrzucono sygnał: Brak prywatnej kolejki dla {ws_symbol}")
 
 if __name__ == "__main__":
     pass

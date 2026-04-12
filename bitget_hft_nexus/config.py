@@ -10,8 +10,7 @@ BITGET_PASSPHRASE = os.getenv("BITGET_PASSPHRASE")
 
 JULES_API_KEY = os.getenv("JULES_API_KEY")
 
-# Ticker/Symbol ID mapowania dla Bitget (Websocket vs CCXT Unified)
-# W CCXT Bitget Futures wymagaja dopisku :USDT, np BTC/USDT:USDT
+# 20 Niezmiennych, najpopularniejszych par handlowych (wysoki wolumen i płynność - kluczowe do scalpingu)
 WS_SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT",
     "AVAXUSDT", "DOGEUSDT", "DOTUSDT", "LINKUSDT", "MATICUSDT",

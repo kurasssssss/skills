@@ -1,9 +1,10 @@
-# Bitget HFT Nexus (Gemini Evolution)
+# Bitget HFT Nexus (Gemini Evolution) - Wersja z Flotą Dedykowaną
 
-System High-Frequency Trading (HFT) "Sniper Bot" przeznaczony do handlu na Bitget Futures. Posiada architekturę hybrydową:
+System High-Frequency Trading (HFT) "Sniper Bot" przeznaczony do handlu na Bitget Futures. Posiada architekturę hybrydową i bezkolizyjną:
 - Asynchroniczny silnik rynkowy chwytający ruchy w mikrosekundach.
-- 20 egzekutorów asynchronicznie podpinających dźwignię (x50) i rzucających zlecenia.
-- Inteligentny moduł Google Gemini (Mutation Agent), który w tle zlicza skuteczność i zyski, po czym uczy algorytm, edytując parametry na lepsze w pętli zamkniętej.
+- **Rój Zbieraczy**: 20 dedykowanych zadań nasłuchujących WebSockets, każde przypisane na stałe do jednej z 20 topowych par kryptowalut. Zero opóźnień sieciowych.
+- **Rój Wykonawców (Sniperów)**: 20 niezależnych instancji API CCXT. Każda przypisana do swojego celu. Składają zlecenia ułamki sekund po sygnale, od razu konfigurując TP (Take Profit) i SL (Stop Loss) na x50.
+- **Jules AI (Moduł Mutacji)**: Inteligentny moduł Google Gemini, który w tle zlicza skuteczność i zyski, po czym uczy algorytm, edytując parametry na lepsze w pętli zamkniętej.
 
 ## Wymagania:
 - Klucze API Bitget (z sekcji Futures / **TRADE ENABLED**)
@@ -19,13 +20,11 @@ pip install -r requirements.txt
 ```
 
 2. **Przygotuj klucze .env**
-Zmień nazwę `.env.example` na `.env` i wpisz klucze. Pamiętaj, że do składania zleceń bot potrzebuje kluczy API, które mają zaznaczone okienko uprawnień `Futures Order / Trade`.
+Zmień nazwę `.env.example` na `.env` i wpisz klucze.
 
 3. **Uruchomienie Klastra**
 ```bash
 python main_nexus.py
 ```
 
-4. **Bezpieczeństwo**
-Przed odpaleniem na prawdziwym kapitale, w pliku `config.py` odszukaj `trade_amount_usdt` w sekcji ładującej z `params.json` i upewnij się, że ustawiony jest odpowiedni i bardzo bezpieczny limit (obecnie 10 USDT na pozycję).
-Zawsze zatrzymuj go naciskając `CTRL+C` w terminalu.
+System po wpisaniu komendy wypuści na rynek równolegle 42 mikroserwisy asynchroniczne i zacznie nasłuchiwać anomalii rynkowych na orderbookach 20 największych kryptowalut.

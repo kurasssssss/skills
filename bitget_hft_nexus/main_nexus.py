@@ -1,9 +1,9 @@
 import asyncio
 import logging
 import signal
-import sys
 
-from websocket_feed import WebSocketFeed
+from config import WS_SYMBOLS
+from websocket_feed import WebSocketFleet
 from hft_brain import HFTBrain
 from execution_fleet import ExecutionFleet
 from mutation_agent import MutationAgent
@@ -15,30 +15,36 @@ logging.basicConfig(
 logger = logging.getLogger("NexusPrime")
 
 async def main():
-    logger.info("Uruchamianie BITGET HFT NEXUS...")
+    logger.info("=========================================")
+    logger.info("   BITGET HFT NEXUS - UZBRAJANIE ROJU   ")
+    logger.info("=========================================")
 
-    # Kanały komunikacyjne (Super-szybkie kolejki asynchroniczne)
-    data_queue = asyncio.Queue()        # Websockets -> Mózg
-    execution_queue = asyncio.Queue()   # Mózg -> Wykonawcy
-    mutation_queue = asyncio.Queue()    # Wykonawcy -> Jules (Ewolucja)
+    # 1. Główna kolejka strumieniowa WS -> Mózg
+    data_queue = asyncio.Queue()
 
-    # Inicjalizacja komponentów
-    feed = WebSocketFeed(data_queue)
-    brain = HFTBrain(data_queue, execution_queue)
-    fleet = ExecutionFleet(execution_queue, mutation_queue)
-    mutation_agent = MutationAgent(mutation_queue, brain) # Mutacja dostaje dostęp do mózgu by wgrać update
+    # 2. Kolejka z wynikami dla Modułu Ewolucji
+    mutation_queue = asyncio.Queue()
 
-    # Tworzenie Asynchronicznych Zadań (Background Tasks)
+    # 3. Generowanie 20 izolowanych kanałów (kolejek) dla każdego wykonawcy
+    execution_queues_map = {symbol: asyncio.Queue() for symbol in WS_SYMBOLS}
+
+    # Inicjalizacja Agentów i Menedżerów
+    ws_fleet = WebSocketFleet(data_queue)
+    brain = HFTBrain(data_queue, execution_queues_map) # Mózg ma dostęp do mapy 20 kolejek
+    exec_fleet = ExecutionFleet(execution_queues_map, mutation_queue)
+    mutation_agent = MutationAgent(mutation_queue, brain)
+
+    # Odpalanie równoległych zadań
     tasks = [
-        asyncio.create_task(feed.connect_and_listen()),
+        asyncio.create_task(ws_fleet.deploy_gatherers()),
         asyncio.create_task(brain.process_data()),
-        asyncio.create_task(fleet.run_fleet()),
+        asyncio.create_task(exec_fleet.deploy_fleet()),
         asyncio.create_task(mutation_agent.run_evolution_cycle())
     ]
 
-    # Graceful shutdown handler
+    # Graceful shutdown
     def handle_sigint():
-        logger.info("Wyłączanie Nexusa...")
+        logger.info("Rozkaz wygaszenia Roju. Trwa zamykanie mikro-agentów...")
         for t in tasks:
             t.cancel()
 
@@ -48,9 +54,9 @@ async def main():
     try:
         await asyncio.gather(*tasks)
     except asyncio.CancelledError:
-        logger.info("Wszystkie procesy zamknięte. Koniec działania.")
+        logger.info("System zamknięty. Koniec operacji.")
     finally:
-        await fleet.close_exchange()
+        await exec_fleet.close_all()
 
 if __name__ == "__main__":
     try:
