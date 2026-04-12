@@ -1,0 +1,8 @@
+{
+    "imbalance_threshold": 2.0,
+    "volume_spike_multiplier": 3.0,
+    "take_profit_pct": 0.007,
+    "stop_loss_pct": 0.003,
+    "leverage": 50,
+    "max_concurrent_trades": 20
+}
